@@ -1,0 +1,40 @@
+name: healthify
+description: "Healthify - sehat bareng orang terdekat"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  # Dart 3.13 = Flutter 3.47.x (versi minimal yang dipakai proyek ini).
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # HTTP client ke Laravel API (dibungkus di lib/core/api_client.dart).
+  dio: ^5.11.1
+  # Navigasi deklaratif + deep link dari notifikasi.
+  go_router: ^18.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  # Atkinson Hyperlegible (SIL OFL 1.1) dibundel agar tampil walau offline.
+  # Dipilih lewat skill ui-ux-pro-max: font ramah pengguna dengan penglihatan lemah.
+  fonts:
+    - family: AtkinsonHyperlegible
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegible-Regular.ttf
+        - asset: assets/fonts/AtkinsonHyperlegible-Italic.ttf
+          style: italic
+        - asset: assets/fonts/AtkinsonHyperlegible-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/AtkinsonHyperlegible-BoldItalic.ttf
+          weight: 700
+          style: italic

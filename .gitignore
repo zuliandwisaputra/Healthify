@@ -1,0 +1,24 @@
+# ===== Rahasia — JANGAN di-commit (PRD bagian 9) =====
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+*service-account*.json
+backend/storage/app/firebase/
+*.jks
+*.keystore
+key.properties
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.iml
+
+# ===== Claude Code (pengaturan lokal per orang) =====
+.claude/settings.local.json
+__pycache__/

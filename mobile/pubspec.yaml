@@ -25,7 +25,9 @@ dependencies:
   firebase_auth: ^7.1.0
   google_sign_in: ^7.2.0
   # Izin notifikasi & sensor aktivitas (onboarding langkah 3).
-  permission_handler: ^13.0.2
+  # Tetap di 12.x: versi 13 butuh compileSdk 37, sedangkan Android Gradle
+  # Plugin bawaan Flutter 3.47 maksimal mendukung compileSdk 36.
+  permission_handler: ^12.0.3
   # Teks bawaan Material (kalender, tombol dialog) dalam bahasa Indonesia.
   flutter_localizations:
     sdk: flutter

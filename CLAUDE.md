@@ -33,6 +33,7 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - Onboarding: tinggi/tanggal lahir/jenis kelamin → `PUT /api/me`; target → `daily_goals` (lokal); berat badan → `AppUser.initialWeightKg` (lokal). **Fase 2 wajib menyinkronkan** `daily_goals` ke `user_settings` dan `initialWeightKg` ke `daily_logs`.
 - `users.profile_completed` (birth_date + height_cm terisi) menentukan apakah user lama melewati onboarding saat login ulang.
 - Firebase Android memakai plugin Gradle `com.google.gms.google-services` 4.4.4 + `google-services.json` (tanpa FlutterFire CLI / `firebase_options.dart`).
+- **compileSdk maksimal 36** (batas Android Gradle Plugin 9.1.0 bawaan Flutter 3.47). Paket yang menuntut compileSdk 37 tidak boleh dipakai; karena itu `permission_handler` dikunci di **12.x** (13.x butuh SDK 37). Cek `compileSdk` plugin Android sebelum menambah paket.
 - Server: `FirebaseTokenVerifier` (interface) agar tes memakai verifier palsu; endpoint login dibatasi 10x/menit/IP; pesan validasi & error API berbahasa Indonesia (`lang/id`).
 - Tes widget memakai `usePhoneScreen(tester)` (test/helpers/fakes.dart) agar ukuran layar seperti HP.
 

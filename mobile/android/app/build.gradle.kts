@@ -8,9 +8,7 @@ plugins {
 
 android {
     namespace = "com.zulian.healthify"
-    // permission_handler 13 dikompilasi dengan Android SDK 37 (aman: compileSdk
-    // hanya versi API untuk build, tidak mengubah minSdk/targetSdk).
-    compileSdk = maxOf(flutter.compileSdkVersion, 37)
+    compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

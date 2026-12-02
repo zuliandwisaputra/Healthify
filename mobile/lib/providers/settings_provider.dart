@@ -2,21 +2,27 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/api_client.dart';
 import '../core/prefs_service.dart';
 import '../models/daily_goals.dart';
+import '../repositories/settings_repo.dart';
 import 'auth_provider.dart';
 
-/// Provider (ChangeNotifier) #2 — pengaturan tema & target harian yang
-/// dibaca/ditulis ke SharedPreferences. Mode Puasa & satuan menyusul (Fase 6).
+/// Provider (ChangeNotifier) #2 — pengaturan tema & target harian.
+///
+/// Tema hanya disimpan di SharedPreferences. Target harian disimpan di
+/// SharedPreferences (agar langsung tersedia saat aplikasi dibuka) dan
+/// disinkron ke server (`user_settings`) agar dipakai scheduler & circle.
 ///
 /// Didaftarkan dengan ChangeNotifierProxyProvider agar ikut memuat ulang
 /// data saat AuthProvider berganti user (login/logout).
 class SettingsProvider extends ChangeNotifier {
-  SettingsProvider(this._prefs)
+  SettingsProvider(this._prefs, {this._repository})
     : _themeMode = _prefs.themeMode,
       _dailyGoals = _prefs.dailyGoals;
 
   final PrefsService _prefs;
+  final SettingsRepository? _repository;
 
   ThemeMode _themeMode;
   DailyGoals _dailyGoals;
@@ -32,7 +38,7 @@ class SettingsProvider extends ChangeNotifier {
 
   /// Dipanggil ProxyProvider setiap AuthProvider berubah.
   void updateAuth(AuthProvider auth) {
-    final userId = auth.user?.id;
+    final userId = auth.isAuthenticated ? auth.user?.id : null;
     if (userId == _userId) return;
     _userId = userId;
     // SharedPreferences: AMBIL ulang; setelah logout target kembali default.
@@ -40,31 +46,67 @@ class SettingsProvider extends ChangeNotifier {
     _dailyGoals = _prefs.dailyGoals;
     // Ditunda ke microtask: ProxyProvider memanggil ini saat proses build.
     scheduleMicrotask(() {
-      if (!_disposed) notifyListeners();
+      _notify();
+      if (userId != null) syncGoals();
     });
+  }
+
+  /// Sinkron target harian dengan server.
+  /// - Target diatur di HP (onboarding) tetapi server masih default → kirim ke server.
+  /// - Selain itu, nilai server yang dipakai (mis. login di HP baru).
+  Future<void> syncGoals() async {
+    final repository = _repository;
+    if (repository == null) return;
+    try {
+      final server = await repository.fetchGoals();
+      final hasLocal = _prefs.storedKeys.contains(PrefKeys.dailyGoals);
+      if (hasLocal && _dailyGoals != server && server == const DailyGoals()) {
+        await repository.saveGoals(_dailyGoals);
+        return;
+      }
+      if (server != _dailyGoals) {
+        _dailyGoals = server;
+        await _prefs.saveDailyGoals(server);
+        _notify();
+      }
+    } on ApiException {
+      // Offline: tetap pakai target dari SharedPreferences.
+    }
   }
 
   /// SharedPreferences: SIMPAN tema (terang/gelap/sistem).
   Future<void> setThemeMode(ThemeMode mode) async {
     if (mode == _themeMode) return;
     _themeMode = mode;
-    notifyListeners();
+    _notify();
     await _prefs.saveThemeMode(mode);
   }
 
-  /// SharedPreferences: SIMPAN target harian.
-  Future<void> setDailyGoals(DailyGoals goals) async {
-    if (goals == _dailyGoals) return;
+  /// SharedPreferences: SIMPAN target harian, lalu kirim ke server.
+  /// Mengembalikan `false` jika server gagal (target lokal tetap tersimpan).
+  Future<bool> setDailyGoals(DailyGoals goals) async {
+    if (goals == _dailyGoals) return true;
     _dailyGoals = goals;
-    notifyListeners();
+    _notify();
     await _prefs.saveDailyGoals(goals);
+    if (_repository == null || _userId == null) return true;
+    try {
+      await _repository.saveGoals(goals);
+      return true;
+    } on ApiException {
+      return false;
+    }
   }
 
   /// SharedPreferences: HAPUS pengaturan tampilan → kembali ke tema sistem.
   Future<void> resetSettings() async {
     await _prefs.resetSettings();
     _themeMode = _prefs.themeMode;
-    notifyListeners();
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
   }
 
   @override

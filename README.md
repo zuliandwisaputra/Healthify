@@ -48,6 +48,16 @@ php artisan serve --host=0.0.0.0 --port=8000
 Buka <http://localhost:8000/api/ping> di browser. Jika muncul `"success": true`, backend siap.
 Biarkan terminal ini tetap terbuka selama aplikasi dipakai.
 
+### Data demo 7 hari (untuk screenshot)
+
+Login dulu sekali di aplikasi memakai akun Google Anda, lalu:
+
+```powershell
+php artisan healthify:demo-data email.anda@gmail.com
+```
+
+Perintah ini mengisi catatan harian, input air, 2 obat contoh, dan riwayat dosis 7 hari terakhir. Aman dijalankan berulang (data tidak dobel).
+
 ## Menjalankan aplikasi Flutter
 
 Buka terminal **baru**:
@@ -91,8 +101,8 @@ flutter test
 | Fase | Status |
 |---|---|
 | 0 — Setup (Flutter, Laravel, MySQL, `/api/ping`) | ✅ selesai |
-| 1 — Auth Google + SharedPreferences | 🧪 kode selesai, menunggu uji di HP |
-| 2 — CRUD inti | |
+| 1 — Auth Google + SharedPreferences | ✅ selesai |
+| 2 — CRUD inti (Skor Sehat, Catat, Riwayat, Obat, Kartu Darurat) | 🧪 kode selesai, menunggu uji di HP |
 | 3 — Circle & Tantangan | |
 | 4 — FCM | |
 | 5 — WebSocket (bonus) | |

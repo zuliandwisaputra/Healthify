@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_user.dart';
 import '../models/daily_goals.dart';
+import '../models/emergency_card.dart';
 
 /// Daftar key SharedPreferences Healthify (PRD bagian 6).
 abstract final class PrefKeys {
@@ -122,6 +123,39 @@ class PrefsService {
   /// SIMPAN target harian sebagai string JSON.
   Future<void> saveDailyGoals(DailyGoals goals) =>
       _prefs.setString(PrefKeys.dailyGoals, jsonEncode(goals.toJson()));
+
+  // ---------- emergency_card_cache ----------
+
+  /// AMBIL salinan Kartu Darurat untuk dibuka saat offline (PRD FR-8.2).
+  EmergencyCard? get emergencyCardCache {
+    final raw = _prefs.getString(PrefKeys.emergencyCardCache);
+    if (raw == null) return null;
+    try {
+      return EmergencyCard.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// SIMPAN salinan Kartu Darurat setiap berhasil diambil/disimpan ke server.
+  Future<void> saveEmergencyCardCache(EmergencyCard card) =>
+      _prefs.setString(PrefKeys.emergencyCardCache, jsonEncode(card.toJson()));
+
+  /// HAPUS salinan Kartu Darurat (kartu dihapus di server).
+  Future<void> clearEmergencyCardCache() =>
+      _prefs.remove(PrefKeys.emergencyCardCache);
+
+  // ---------- last_step_sync ----------
+
+  /// AMBIL waktu sinkron langkah terakhir (epoch milidetik).
+  DateTime? get lastStepSync {
+    final epoch = _prefs.getInt(PrefKeys.lastStepSync);
+    return epoch == null ? null : DateTime.fromMillisecondsSinceEpoch(epoch);
+  }
+
+  /// SIMPAN waktu sinkron langkah terakhir.
+  Future<void> saveLastStepSync(DateTime time) =>
+      _prefs.setInt(PrefKeys.lastStepSync, time.millisecondsSinceEpoch);
 
   // ---------- hapus ----------
 

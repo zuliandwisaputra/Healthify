@@ -31,6 +31,12 @@ dependencies:
   # Teks bawaan Material (kalender, tombol dialog) dalam bahasa Indonesia.
   flutter_localizations:
     sdk: flutter
+  # Sensor langkah HP (Catat Harian, PRD FR-3.1).
+  pedometer: ^4.2.0
+  # Tombol telepon kontak darurat (tel:).
+  url_launcher: ^6.3.3
+  # Format tanggal & angka bahasa Indonesia.
+  intl: ^0.20.3
 
 dev_dependencies:
   flutter_test:

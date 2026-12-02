@@ -2,6 +2,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'app/router.dart';
@@ -10,15 +12,25 @@ import 'core/api_client.dart';
 import 'core/constants.dart';
 import 'core/permission_service.dart';
 import 'core/prefs_service.dart';
+import 'core/step_counter.dart';
 import 'providers/auth_provider.dart';
+import 'providers/health_provider.dart';
+import 'providers/medication_provider.dart';
 import 'providers/settings_provider.dart';
 import 'repositories/auth_repo.dart';
+import 'repositories/emergency_repo.dart';
+import 'repositories/health_repo.dart';
+import 'repositories/medication_repo.dart';
+import 'repositories/settings_repo.dart';
 import 'repositories/system_repo.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Firebase membaca konfigurasi dari android/app/google-services.json.
   await Firebase.initializeApp();
+  // Format tanggal & angka bahasa Indonesia.
+  Intl.defaultLocale = 'id';
+  await initializeDateFormatting('id');
   // SharedPreferences dimuat sekali ke memori sebelum aplikasi tampil.
   final prefs = await PrefsService.create();
   final api = ApiClient();
@@ -28,6 +40,10 @@ Future<void> main() async {
       prefs: prefs,
       authRepository: AuthRepository(api),
       systemRepository: SystemRepository(api),
+      healthRepository: HealthRepository(api),
+      settingsRepository: SettingsRepository(api),
+      medicationRepository: MedicationRepository(api),
+      emergencyRepository: EmergencyRepository(api, prefs),
     ),
   );
 }
@@ -38,14 +54,24 @@ class HealthifyApp extends StatefulWidget {
     required this.prefs,
     required this.authRepository,
     required this.systemRepository,
+    required this.healthRepository,
+    required this.settingsRepository,
+    required this.medicationRepository,
+    required this.emergencyRepository,
     this.permissionService = const PermissionService(),
+    this.stepCounter = const StepCounter(),
     this.splashMinDuration = const Duration(milliseconds: 800),
   });
 
   final PrefsService prefs;
   final AuthRepository authRepository;
   final SystemRepository systemRepository;
+  final HealthRepository healthRepository;
+  final SettingsRepository settingsRepository;
+  final MedicationRepository medicationRepository;
+  final EmergencyRepository emergencyRepository;
   final PermissionService permissionService;
+  final StepCounter stepCounter;
   final Duration splashMinDuration;
 
   @override
@@ -65,14 +91,20 @@ class _HealthifyAppState extends State<HealthifyApp> {
     systemRepository: widget.systemRepository,
   );
 
+  late final AppLifecycleListener _lifecycle;
+  HealthProvider? _health;
+
   @override
   void initState() {
     super.initState();
     _auth.init(); // Splash: cek token di SharedPreferences.
+    // Aplikasi ke latar belakang → kirim langkah sensor yang tertunda.
+    _lifecycle = AppLifecycleListener(onPause: () => _health?.flushSteps());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _router.dispose();
     _auth.dispose();
     super.dispose();
@@ -80,17 +112,52 @@ class _HealthifyAppState extends State<HealthifyApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Provider: semua ChangeNotifier didaftarkan di sini (PRD bagian 6).
-    // HealthProvider, MedicationProvider, CircleProvider, dan
-    // NotificationProvider menyusul di Fase 2–4.
+    // Provider: ChangeNotifier didaftarkan di sini (PRD bagian 6).
+    // CircleProvider & NotificationProvider menyusul di Fase 3–4.
     return MultiProvider(
       providers: [
+        // Repository & service biasa (bukan ChangeNotifier).
         Provider<PermissionService>.value(value: widget.permissionService),
+        Provider<EmergencyRepository>.value(value: widget.emergencyRepository),
+
+        // #1 AuthProvider: status login & user aktif.
         ChangeNotifierProvider<AuthProvider>.value(value: _auth),
-        // ProxyProvider: SettingsProvider ikut tahu saat user login/logout.
+
+        // #2 SettingsProvider: ikut tahu saat user login/logout.
         ChangeNotifierProxyProvider<AuthProvider, SettingsProvider>(
-          create: (_) => SettingsProvider(widget.prefs),
+          create: (_) => SettingsProvider(
+            widget.prefs,
+            repository: widget.settingsRepository,
+          ),
           update: (_, auth, settings) => settings!..updateAuth(auth),
+        ),
+
+        // #4 MedicationProvider: obat & dosis hari ini.
+        ChangeNotifierProxyProvider<AuthProvider, MedicationProvider>(
+          create: (_) =>
+              MedicationProvider(repository: widget.medicationRepository),
+          update: (_, auth, meds) => meds!..updateAuth(auth),
+        ),
+
+        // #3 HealthProvider: bergantung pada user, target harian, dan
+        // kepatuhan obat untuk menghitung Skor Sehat.
+        ChangeNotifierProxyProvider3<
+          AuthProvider,
+          SettingsProvider,
+          MedicationProvider,
+          HealthProvider
+        >(
+          create: (_) => _health = HealthProvider(
+            repository: widget.healthRepository,
+            prefs: widget.prefs,
+            stepCounter: widget.stepCounter,
+          ),
+          update: (_, auth, settings, meds, health) => health!
+            ..updateDependencies(
+              auth: auth,
+              settings: settings,
+              medications: meds,
+            ),
         ),
       ],
       child: Selector<SettingsProvider, ThemeMode>(

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/date_utils.dart';
 import '../../core/permission_service.dart';
 import '../../models/app_user.dart';
 import '../../models/daily_goals.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/goal_stepper.dart';
 import '../../widgets/medical_disclaimer.dart';
 
 /// S3 Onboarding 3 langkah (PRD FR-1.4):
@@ -497,124 +499,37 @@ class _GoalsStep extends StatelessWidget {
         ),
       ],
       children: [
-        _GoalStepper(
+        GoalStepper(
           icon: Icons.directions_walk_rounded,
           label: 'Langkah',
           value: goals.steps,
-          display: '${_thousands(goals.steps)} langkah',
+          display: '${thousands(goals.steps)} langkah',
           step: 500,
           min: 1000,
           max: 30000,
           onChanged: (v) => onChanged(goals.copyWith(steps: v)),
         ),
-        _GoalStepper(
+        GoalStepper(
           icon: Icons.water_drop_rounded,
           label: 'Minum air',
           value: goals.waterMl,
-          display: '${_thousands(goals.waterMl)} ml',
+          display: '${thousands(goals.waterMl)} ml',
           step: 250,
           min: 1000,
           max: 5000,
           onChanged: (v) => onChanged(goals.copyWith(waterMl: v)),
         ),
-        _GoalStepper(
+        GoalStepper(
           icon: Icons.bedtime_rounded,
           label: 'Tidur',
           value: goals.sleepMinutes,
-          display: _sleep(goals.sleepMinutes),
+          display: sleepDuration(goals.sleepMinutes),
           step: 30,
           min: 300,
           max: 720,
           onChanged: (v) => onChanged(goals.copyWith(sleepMinutes: v)),
         ),
       ],
-    );
-  }
-
-  static String _thousands(int value) => value.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-
-  static String _sleep(int minutes) {
-    final h = minutes ~/ 60;
-    final m = minutes % 60;
-    return m == 0 ? '$h jam' : '$h jam $m menit';
-  }
-}
-
-/// Baris target dengan tombol − / + berukuran 48 dp (ramah orang tua,
-/// lebih mudah daripada slider).
-class _GoalStepper extends StatelessWidget {
-  const _GoalStepper({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.display,
-    required this.step,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String label;
-  final int value;
-  final String display;
-  final int step;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icon, color: scheme.primary, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(display, style: theme.textTheme.titleMedium),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton.outlined(
-                tooltip: 'Kurangi $label',
-                onPressed: value - step >= min
-                    ? () => onChanged(value - step)
-                    : null,
-                icon: const Icon(Icons.remove_rounded),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: 'Tambah $label',
-                onPressed: value + step <= max
-                    ? () => onChanged(value + step)
-                    : null,
-                icon: const Icon(Icons.add_rounded),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

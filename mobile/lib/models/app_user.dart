@@ -1,3 +1,5 @@
+import '../core/date_utils.dart';
+
 /// Jenis kelamin sesuai nilai kolom `users.gender` di server.
 enum Gender {
   male('male', 'Laki-laki'),
@@ -65,14 +67,17 @@ class AppUser {
     'name': name,
     'email': email,
     'avatar_url': avatarUrl,
-    'birth_date': birthDate == null ? null : _dateOnly(birthDate!),
+    'birth_date': birthDate == null ? null : apiDate(birthDate!),
     'gender': gender?.apiValue,
     'height_cm': heightCm,
     'profile_completed': profileCompleted,
     'initial_weight_kg': initialWeightKg,
   };
 
-  AppUser copyWith({double? initialWeightKg}) => AppUser(
+  AppUser copyWith({
+    double? initialWeightKg,
+    bool clearInitialWeight = false,
+  }) => AppUser(
     id: id,
     name: name,
     email: email,
@@ -81,14 +86,11 @@ class AppUser {
     gender: gender,
     heightCm: heightCm,
     profileCompleted: profileCompleted,
-    initialWeightKg: initialWeightKg ?? this.initialWeightKg,
+    initialWeightKg: clearInitialWeight
+        ? null
+        : initialWeightKg ?? this.initialWeightKg,
   );
-
-  static String _dateOnly(DateTime date) =>
-      '${date.year.toString().padLeft(4, '0')}-'
-      '${date.month.toString().padLeft(2, '0')}-'
-      '${date.day.toString().padLeft(2, '0')}';
 }
 
 /// Format tanggal `YYYY-MM-DD` untuk dikirim ke API.
-String formatApiDate(DateTime date) => AppUser._dateOnly(date);
+String formatApiDate(DateTime date) => apiDate(date);

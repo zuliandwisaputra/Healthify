@@ -1,11 +1,21 @@
 import 'package:go_router/go_router.dart';
 
+import '../models/emergency_card.dart';
+
 import '../providers/auth_provider.dart';
 import '../repositories/system_repo.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
-import '../screens/placeholder_tabs.dart';
+import '../screens/circle/circle_screen.dart';
+import '../screens/emergency/emergency_card_form_screen.dart';
+import '../screens/emergency/emergency_card_screen.dart';
+import '../screens/home/history_screen.dart';
+import '../screens/log/log_screen.dart';
+import '../screens/medication/medication_form_screen.dart';
+import '../screens/medication/medication_screen.dart';
+import '../screens/profile/goals_edit_screen.dart';
+import '../screens/profile/profile_edit_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/setup/setup_check_screen.dart';
 import '../screens/shell/home_shell.dart';
@@ -22,7 +32,15 @@ abstract final class AppRoutes {
   static const medication = '/medication';
   static const profile = '/profile';
 
+  // Nama rute untuk context.goNamed(...).
   static const serverCheck = 'server-check';
+  static const historyName = 'history';
+  static const medicationNewName = 'medication-new';
+  static const medicationEditName = 'medication-edit';
+  static const emergencyName = 'emergency-card';
+  static const emergencyEditName = 'emergency-card-edit';
+  static const profileEditName = 'profile-edit';
+  static const goalsName = 'goals';
 }
 
 /// Guard rute (PRD bagian 5):
@@ -93,6 +111,14 @@ GoRouter createRouter({
                 path: AppRoutes.home,
                 name: 'home',
                 builder: (context, state) => const HomeScreen(),
+                routes: [
+                  // S6 Riwayat
+                  GoRoute(
+                    path: 'history',
+                    name: AppRoutes.historyName,
+                    builder: (context, state) => const HistoryScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -120,6 +146,21 @@ GoRouter createRouter({
                 path: AppRoutes.medication,
                 name: 'medication',
                 builder: (context, state) => const MedicationScreen(),
+                routes: [
+                  // S11 Form Obat (tambah & ubah)
+                  GoRoute(
+                    path: 'new',
+                    name: AppRoutes.medicationNewName,
+                    builder: (context, state) => const MedicationFormScreen(),
+                  ),
+                  GoRoute(
+                    path: ':id/edit',
+                    name: AppRoutes.medicationEditName,
+                    builder: (context, state) => MedicationFormScreen(
+                      medicationId: int.tryParse(state.pathParameters['id']!),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -130,6 +171,31 @@ GoRouter createRouter({
                 name: 'profile',
                 builder: (context, state) => const ProfileScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'edit',
+                    name: AppRoutes.profileEditName,
+                    builder: (context, state) => const ProfileEditScreen(),
+                  ),
+                  GoRoute(
+                    path: 'goals',
+                    name: AppRoutes.goalsName,
+                    builder: (context, state) => const GoalsEditScreen(),
+                  ),
+                  // S13 Kartu Darurat (juga dibuka dari shortcut Beranda)
+                  GoRoute(
+                    path: 'emergency-card',
+                    name: AppRoutes.emergencyName,
+                    builder: (context, state) => const EmergencyCardScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: AppRoutes.emergencyEditName,
+                        builder: (context, state) => EmergencyCardFormScreen(
+                          initial: state.extra as EmergencyCard?,
+                        ),
+                      ),
+                    ],
+                  ),
                   GoRoute(
                     path: AppRoutes.serverCheck,
                     name: AppRoutes.serverCheck,

@@ -27,6 +27,8 @@ Future<void> _pumpApp(
   required PrefsService prefs,
   required FakeAuthRepository repo,
   FakePermissionService? permissions,
+  FakeHealthRepository? health,
+  FakeMedicationRepository? medications,
 }) async {
   usePhoneScreen(tester);
 
@@ -35,7 +37,12 @@ Future<void> _pumpApp(
       prefs: prefs,
       authRepository: repo,
       systemRepository: _FakeSystemRepository(),
+      healthRepository: health ?? FakeHealthRepository(),
+      settingsRepository: FakeSettingsRepository(),
+      medicationRepository: medications ?? FakeMedicationRepository(),
+      emergencyRepository: FakeEmergencyRepository(),
       permissionService: permissions ?? FakePermissionService(),
+      stepCounter: FakeStepCounter(),
       splashMinDuration: Duration.zero,
     ),
   );
@@ -243,7 +250,7 @@ void main() {
 
     await tester.tap(find.text('Obat'));
     await tester.pumpAndSettle();
-    expect(find.text('Pengingat obat segera hadir'), findsOneWidget);
+    expect(find.text('Belum ada obat'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

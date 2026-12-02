@@ -135,6 +135,42 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Profil (S14): ubah nama & data dasar → `PUT /api/me` (CRUD Update).
+  Future<bool> updateProfile({
+    required String name,
+    required DateTime birthDate,
+    required Gender gender,
+    required int heightCm,
+  }) async {
+    if (_busy) return false;
+    _setBusy(true, clearError: true);
+    try {
+      await _saveUser(
+        await _repository.updateProfile(
+          name: name,
+          birthDate: birthDate,
+          gender: gender,
+          heightCm: heightCm,
+        ),
+      );
+      return true;
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      return false;
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Berat badan onboarding sudah dikirim ke `daily_logs` (oleh HealthProvider)
+  /// → hapus dari cache profil lokal.
+  Future<void> clearInitialWeight() async {
+    final user = _user;
+    if (user?.initialWeightKg == null) return;
+    _user = user!.copyWith(clearInitialWeight: true);
+    await _prefs.saveUserProfile(_user!);
+  }
+
   /// Onboarding langkah terakhir selesai → buka Beranda.
   Future<void> completeOnboarding() async {
     _onboardingDone = true;

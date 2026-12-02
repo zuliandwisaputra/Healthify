@@ -80,6 +80,12 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (user != null) _ProfileCard(user: user),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => context.goNamed(AppRoutes.profileEditName),
+            icon: const Icon(Icons.edit_rounded),
+            label: const Text('Ubah profil'),
+          ),
           const SizedBox(height: 24),
           const _SectionTitle('Tampilan'),
           Card(
@@ -126,7 +132,15 @@ class ProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const _SectionTitle('Target harian'),
+          Row(
+            children: [
+              const Expanded(child: _SectionTitle('Target harian')),
+              TextButton(
+                onPressed: () => context.goNamed(AppRoutes.goalsName),
+                child: const Text('Ubah'),
+              ),
+            ],
+          ),
           _GoalsCard(goals: settings.dailyGoals),
           const SizedBox(height: 24),
           const _SectionTitle('Lainnya'),
@@ -134,6 +148,18 @@ class ProfileScreen extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                ListTile(
+                  minTileHeight: 56,
+                  leading: Icon(
+                    Icons.emergency_rounded,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: const Text('Kartu Darurat'),
+                  subtitle: const Text('Golongan darah, alergi, kontak'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.goNamed(AppRoutes.emergencyName),
+                ),
+                const Divider(height: 1),
                 ExpansionTile(
                   leading: const Icon(Icons.storage_rounded),
                   title: const Text('Data lokal di HP ini'),
@@ -166,7 +192,7 @@ class ProfileScreen extends StatelessWidget {
                   leading: const Icon(Icons.wifi_tethering_rounded),
                   title: const Text('Cek koneksi server'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.pushNamed(AppRoutes.serverCheck),
+                  onTap: () => context.goNamed(AppRoutes.serverCheck),
                 ),
                 const Divider(height: 1),
                 ListTile(

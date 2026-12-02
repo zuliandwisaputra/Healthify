@@ -37,6 +37,18 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - Server: `FirebaseTokenVerifier` (interface) agar tes memakai verifier palsu; endpoint login dibatasi 10x/menit/IP; pesan validasi & error API berbahasa Indonesia (`lang/id`).
 - Tes widget memakai `usePhoneScreen(tester)` (test/helpers/fakes.dart) agar ukuran layar seperti HP.
 
+### Keputusan Fase 2 (CRUD inti)
+- **Skor Sehat** ada di dua tempat yang harus identik: `mobile/lib/core/health_score.dart` dan `backend/app/Support/HealthScore.php` (dipakai data demo). Kasus ujinya sama persis di `test/core/health_score_test.dart` & `tests/Unit/HealthScoreTest.php` — ubah keduanya bersamaan. Tidur < 7 jam: jam/7; > 9 jam: 9/jam. Komponen belum dicatat = 0. Skor dihitung di aplikasi lalu dikirim lewat `PUT /daily-logs/{date}` (`health_score`), hanya untuk hari ini.
+- **Langkah**: sensor (`pedometer`) memberi total sejak HP menyala; aplikasi menghitung selisih selama aplikasi terbuka lalu `POST /steps/sync {steps_delta}` tiap 15 menit & saat aplikasi ke latar. Emulator tidak punya sensor → isi manual.
+- **Tanggal tanpa jam** (`log_date`, `start_date`, `end_date`) memakai cast `App\Casts\DateOnly` (disimpan `Y-m-d`) agar query & unique sama di MySQL dan SQLite tes.
+- Tambahan kolom di luar PRD: `daily_logs.bed_time/wake_time` (agar tidur bisa diedit), `medication_logs.reminded_at` (untuk scheduler Fase 4).
+- **Dosis** (`medication_logs`) dibuat oleh `App\Services\MedicationScheduler` (idempoten); obat baru tidak membuat dosis yang jamnya sudah lewat. Fase 4 memakai service yang sama.
+- Data milik user lain → **404** (`Response::denyAsNotFound()` di policy), bukan 403.
+- **Kartu Darurat** tidak punya ChangeNotifier sendiri (PRD hanya 6): layar memakai `EmergencyRepository` lewat `Provider<EmergencyRepository>`; cache offline di `emergency_card_cache`.
+- ChangeNotifier terpasang: Auth, Settings, Health (ProxyProvider3), Medication. Sisa: Circle (Fase 3), Notification (Fase 4).
+- Data demo: `php artisan healthify:demo-data email@akun.com` (7 hari) atau `php artisan db:seed` (akun demo@healthify.test).
+- Tes widget aplikasi penuh: tab lain tetap hidup di latar (StatefulShellRoute) → scroll pakai `Scrollable` yang `hitTestable()`, dan buka tab lewat `NavigationBar` (lihat helper di `test/app/phase2_screens_test.dart`).
+
 ## Aturan kerja
 1. Kerjakan **per fase** sesuai PRD bagian 10, jangan lompat. Di awal setiap fase tulis rencana singkat (file yang dibuat/diubah), lalu tunggu pemilik bilang **"lanjut"**.
 2. Sebelum menambah package, cek versi stabil terbaru dan API-nya (terutama google_sign_in, firebase_messaging, flutter_local_notifications, dart_pusher_channels, laravel/reverb, kreait/laravel-firebase). Jangan pakai API deprecated.

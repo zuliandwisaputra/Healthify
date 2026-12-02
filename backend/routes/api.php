@@ -1,8 +1,15 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DailyLogController;
+use App\Http\Controllers\Api\EmergencyCardController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\MedicationController;
+use App\Http\Controllers\Api\MedicationLogController;
 use App\Http\Controllers\Api\PingController;
+use App\Http\Controllers\Api\SettingsController;
+use App\Http\Controllers\Api\StepSyncController;
+use App\Http\Controllers\Api\WaterEntryController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,4 +31,29 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/me', [MeController::class, 'show'])->name('me.show');
     Route::put('/me', [MeController::class, 'update'])->name('me.update');
+
+    // Pengaturan (target harian, jam bangun, Mode Puasa, privasi).
+    Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');
+    Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+
+    // Catatan harian per tanggal (format YYYY-MM-DD).
+    Route::get('/daily-logs', [DailyLogController::class, 'index'])->name('daily-logs.index');
+    Route::get('/daily-logs/{date}', [DailyLogController::class, 'show'])->name('daily-logs.show');
+    Route::put('/daily-logs/{date}', [DailyLogController::class, 'update'])->name('daily-logs.update');
+    Route::delete('/daily-logs/{date}', [DailyLogController::class, 'destroy'])->name('daily-logs.destroy');
+
+    // Air & langkah.
+    Route::post('/water-entries', [WaterEntryController::class, 'store'])->name('water-entries.store');
+    Route::delete('/water-entries/{waterEntry}', [WaterEntryController::class, 'destroy'])->name('water-entries.destroy');
+    Route::post('/steps/sync', StepSyncController::class)->name('steps.sync');
+
+    // Obat & dosis hari ini.
+    Route::apiResource('medications', MedicationController::class)->except('show');
+    Route::get('/medication-logs/today', [MedicationLogController::class, 'today'])->name('medication-logs.today');
+    Route::patch('/medication-logs/{medicationLog}', [MedicationLogController::class, 'update'])->name('medication-logs.update');
+
+    // Kartu Darurat.
+    Route::get('/emergency-card', [EmergencyCardController::class, 'show'])->name('emergency-card.show');
+    Route::put('/emergency-card', [EmergencyCardController::class, 'update'])->name('emergency-card.update');
+    Route::delete('/emergency-card', [EmergencyCardController::class, 'destroy'])->name('emergency-card.destroy');
 });

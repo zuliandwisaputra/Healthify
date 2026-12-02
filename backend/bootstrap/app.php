@@ -7,7 +7,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -37,9 +37,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->withHeaders($e->getHeaders());
             }
         });
-        $exceptions->render(function (NotFoundHttpException $e, Request $request) {
-            if ($request->is('api/*')) {
-                return ApiResponse::error('Data tidak ditemukan.', 404);
+        // 404 (rute/data tidak ada, atau data milik user lain) dan 403.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
             }
+
+            return match ($e->getStatusCode()) {
+                404 => ApiResponse::error('Data tidak ditemukan.', 404),
+                403 => ApiResponse::error('Kamu tidak punya akses ke data ini.', 403),
+                default => null,
+            };
         });
     })->create();

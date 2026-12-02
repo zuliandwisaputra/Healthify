@@ -41,6 +41,10 @@ class ApiClient {
 
   String get baseUrl => _dio.options.baseUrl;
 
+  /// Dipanggil saat server membalas 401 untuk request yang membawa token
+  /// (token dicabut/kedaluwarsa). AuthProvider memakainya untuk logout otomatis.
+  void Function()? onUnauthorized;
+
   /// Token Sanctum untuk header `Authorization: Bearer ...`.
   /// Diisi oleh AuthProvider setelah login (Fase 1), `null` saat logout.
   set token(String? value) {
@@ -71,7 +75,12 @@ class ApiClient {
       final response = await request();
       return _unwrap(response.data);
     } on DioException catch (e) {
-      throw _toApiException(e);
+      final error = _toApiException(e);
+      if (error.isUnauthorized &&
+          e.requestOptions.headers.containsKey('Authorization')) {
+        onUnauthorized?.call();
+      }
+      throw error;
     }
   }
 

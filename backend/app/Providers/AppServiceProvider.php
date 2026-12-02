@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\FirebaseTokenVerifier;
+use App\Services\Firebase\KreaitFirebaseTokenVerifier;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +16,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Verifikasi Firebase ID token memakai kreait; di tes diganti versi palsu.
+        $this->app->bind(FirebaseTokenVerifier::class, KreaitFirebaseTokenVerifier::class);
     }
 
     /**
@@ -19,6 +25,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        RateLimiter::for('auth', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
     }
 }

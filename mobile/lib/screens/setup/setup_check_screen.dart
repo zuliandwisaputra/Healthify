@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
 import '../../models/server_status.dart';
 import '../../repositories/system_repo.dart';
+import '../../widgets/brand_mark.dart';
 
-/// Layar sementara Fase 0: membuktikan aplikasi bisa memanggil
-/// `GET /api/ping` di Laravel. Diganti Splash/Login mulai Fase 1.
+/// Alat bantu debug (Profil → Cek koneksi server): memanggil
+/// `GET /api/ping` untuk memastikan Laravel bisa dijangkau dari HP.
 ///
 /// Catatan lapisan: layar ini memanggil repository, bukan HTTP langsung.
-/// Mulai Fase 1 semua layar memakai provider (ChangeNotifier).
 class SetupCheckScreen extends StatefulWidget {
   const SetupCheckScreen({super.key, required this.repository});
 
@@ -60,6 +60,7 @@ class _SetupCheckScreenState extends State<SetupCheckScreen> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
+      appBar: AppBar(title: const Text('Cek koneksi server')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -69,7 +70,7 @@ class _SetupCheckScreenState extends State<SetupCheckScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _BrandHeader(),
+                  const BrandHeader(subtitle: 'Cek koneksi ke server'),
                   const SizedBox(height: 32),
                   Card(
                     child: Padding(
@@ -155,50 +156,6 @@ class _SetupCheckScreenState extends State<SetupCheckScreen> {
     final local = time.toLocal();
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
-  }
-}
-
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: scheme.primaryContainer,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.favorite_rounded,
-              size: 44,
-              color: scheme.primary,
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Healthify',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            color: scheme.onSurface,
-          ),
-          semanticsLabel: 'Healthify',
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Cek koneksi ke server',
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
   }
 }
 

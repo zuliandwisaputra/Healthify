@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Akses internet untuk memanggil Laravel API (wajib juga di build release). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Onboarding langkah 3: izin notifikasi (Android 13+) dan sensor langkah. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
 
     <application
         android:label="Healthify"

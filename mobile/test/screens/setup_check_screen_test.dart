@@ -8,6 +8,8 @@ import 'package:healthify/models/server_status.dart';
 import 'package:healthify/repositories/system_repo.dart';
 import 'package:healthify/screens/setup/setup_check_screen.dart';
 
+import '../helpers/fakes.dart';
+
 /// Repository palsu: hasil ping dikendalikan lewat [Completer] per panggilan.
 class _FakeSystemRepository implements SystemRepository {
   final List<Completer<ServerStatus>> calls = [];
@@ -36,6 +38,7 @@ Widget _app(SystemRepository repo) => MaterialApp(
 
 void main() {
   testWidgets('menampilkan loading lalu status terhubung', (tester) async {
+    usePhoneScreen(tester);
     final repo = _FakeSystemRepository();
     await tester.pumpWidget(_app(repo));
 
@@ -54,6 +57,7 @@ void main() {
   });
 
   testWidgets('menampilkan pesan error dan bisa cek ulang', (tester) async {
+    usePhoneScreen(tester);
     final repo = _FakeSystemRepository();
     await tester.pumpWidget(_app(repo));
 
@@ -76,6 +80,7 @@ void main() {
   });
 
   testWidgets('tombol utama memenuhi target sentuh 48 dp', (tester) async {
+    usePhoneScreen(tester);
     final repo = _FakeSystemRepository();
     await tester.pumpWidget(_app(repo));
     repo.calls.single.complete(_status);

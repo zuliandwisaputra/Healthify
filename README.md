@@ -36,6 +36,8 @@ copy .env.example .env
 php artisan key:generate
 ```
 
+Siapkan kunci Firebase untuk server (sekali saja): Firebase Console → ⚙️ **Project settings** → **Service accounts** → **Generate new private key**. Ganti nama file yang terunduh menjadi `service-account.json` lalu taruh di `backend\storage\app\firebase\` (buat foldernya jika belum ada). File ini **rahasia** dan sudah diabaikan Git.
+
 Buat database kosong bernama `healthify` (Laragon → **Database** → HeidiSQL → klik kanan → *Create new* → *Database*), lalu:
 
 ```powershell
@@ -82,14 +84,14 @@ flutter test
 
 ## Rahasia yang tidak boleh di-commit
 
-`backend/.env`, `mobile/android/app/google-services.json`, dan file service account Firebase sudah masuk `.gitignore`. Simpan salinannya sendiri di tempat aman.
+`backend/.env`, `mobile/android/app/google-services.json`, dan `backend/storage/app/firebase/service-account.json` sudah masuk `.gitignore`. Simpan salinannya sendiri di tempat aman.
 
 ## Progres fase
 
 | Fase | Status |
 |---|---|
 | 0 — Setup (Flutter, Laravel, MySQL, `/api/ping`) | ✅ selesai |
-| 1 — Auth Google + SharedPreferences | ⏳ berikutnya |
+| 1 — Auth Google + SharedPreferences | 🧪 kode selesai, menunggu uji di HP |
 | 2 — CRUD inti | |
 | 3 — Circle & Tantangan | |
 | 4 — FCM | |

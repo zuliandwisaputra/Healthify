@@ -27,6 +27,15 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
   - komentar singkat bahasa Indonesia di kode fitur yang dinilai **tetap wajib** (aturan 6), walau Boost menyarankan PHPDoc saja;
   - endpoint mengikuti PRD bagian 7 **tanpa versi** (`/api/...`, bukan `/api/v1/...`).
 
+### Keputusan Fase 1 (Auth + SharedPreferences)
+- SharedPreferences memakai **`SharedPreferencesWithCache`** dengan allowList 8 key PRD (`lib/core/prefs_service.dart`); API lama `SharedPreferences.getInstance()` jangan dipakai.
+- Logout menghapus semua key user **kecuali `theme_mode`** (dihapus lewat "Reset pengaturan").
+- Onboarding: tinggi/tanggal lahir/jenis kelamin → `PUT /api/me`; target → `daily_goals` (lokal); berat badan → `AppUser.initialWeightKg` (lokal). **Fase 2 wajib menyinkronkan** `daily_goals` ke `user_settings` dan `initialWeightKg` ke `daily_logs`.
+- `users.profile_completed` (birth_date + height_cm terisi) menentukan apakah user lama melewati onboarding saat login ulang.
+- Firebase Android memakai plugin Gradle `com.google.gms.google-services` 4.4.4 + `google-services.json` (tanpa FlutterFire CLI / `firebase_options.dart`).
+- Server: `FirebaseTokenVerifier` (interface) agar tes memakai verifier palsu; endpoint login dibatasi 10x/menit/IP; pesan validasi & error API berbahasa Indonesia (`lang/id`).
+- Tes widget memakai `usePhoneScreen(tester)` (test/helpers/fakes.dart) agar ukuran layar seperti HP.
+
 ## Aturan kerja
 1. Kerjakan **per fase** sesuai PRD bagian 10, jangan lompat. Di awal setiap fase tulis rencana singkat (file yang dibuat/diubah), lalu tunggu pemilik bilang **"lanjut"**.
 2. Sebelum menambah package, cek versi stabil terbaru dan API-nya (terutama google_sign_in, firebase_messaging, flutter_local_notifications, dart_pusher_channels, laravel/reverb, kreait/laravel-firebase). Jangan pakai API deprecated.

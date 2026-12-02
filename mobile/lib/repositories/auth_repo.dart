@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/api_client.dart';
@@ -83,7 +84,12 @@ class AuthRepository {
           e.code == GoogleSignInExceptionCode.interrupted) {
         throw const AuthCancelledException();
       }
-      throw AuthException(_googleErrorMessage(e.code));
+      // Kode & detail asli ikut ditampilkan agar mudah dicari penyebabnya.
+      debugPrint('GoogleSignInException: $e');
+      throw AuthException(
+        '${_googleErrorMessage(e.code)}\n(kode: ${e.code.name}'
+        '${e.description == null ? '' : ' — ${e.description}'})',
+      );
     }
 
     final googleIdToken = account.authentication.idToken;
@@ -98,7 +104,11 @@ class AuthRepository {
       );
       firebaseIdToken = await result.user?.getIdToken();
     } on FirebaseAuthException catch (e) {
-      throw AuthException('Login Firebase gagal (${e.code}).');
+      debugPrint('FirebaseAuthException: ${e.code} ${e.message}');
+      throw AuthException(
+        'Login Firebase gagal (kode: ${e.code}). '
+        'Pastikan Google Sign-In aktif di Firebase Authentication.',
+      );
     }
     if (firebaseIdToken == null) {
       throw const AuthException('Firebase tidak mengirim token login.');

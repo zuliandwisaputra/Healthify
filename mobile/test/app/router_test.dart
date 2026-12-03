@@ -57,4 +57,10 @@ void main() {
       );
     });
   });
+
+  test('cek koneksi server bisa dibuka tanpa login', () {
+    expect(redirect(AuthStatus.unauthenticated, '/server-check'), isNull);
+    expect(redirect(AuthStatus.unknown, '/server-check'), isNull);
+    expect(redirect(AuthStatus.authenticated, '/server-check'), isNull);
+  });
 }

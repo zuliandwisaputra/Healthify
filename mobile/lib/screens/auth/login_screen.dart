@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/router.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/medical_disclaimer.dart';
@@ -46,7 +48,15 @@ class LoginScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   if (auth.errorMessage != null) ...[
                     _ErrorBanner(message: auth.errorMessage!),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
+                    // Bantu diagnosis: lihat alamat server & tes koneksi.
+                    TextButton.icon(
+                      onPressed: () =>
+                          context.push(AppRoutes.serverCheckPublic),
+                      icon: const Icon(Icons.wifi_tethering_rounded),
+                      label: const Text('Cek koneksi server'),
+                    ),
+                    const SizedBox(height: 8),
                   ],
                   FilledButton.icon(
                     onPressed: auth.isBusy

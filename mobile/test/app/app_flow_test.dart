@@ -95,6 +95,12 @@ void main() {
 
     expect(find.text('Login Google gagal. Coba lagi.'), findsOneWidget);
     expect(find.text('Masuk dengan Google'), findsOneWidget);
+
+    // Dari layar Login bisa langsung cek koneksi server (tanpa login).
+    await tester.tap(find.text('Cek koneksi server'));
+    await tester.pumpAndSettle();
+    expect(find.text('API: http://test/api'), findsOneWidget);
+    expect(find.text('Terhubung ke server'), findsOneWidget);
   });
 
   testWidgets('token tersimpan → langsung ke Beranda tanpa login ulang', (

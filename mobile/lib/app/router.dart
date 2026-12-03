@@ -32,6 +32,9 @@ abstract final class AppRoutes {
   static const medication = '/medication';
   static const profile = '/profile';
 
+  /// Cek koneksi yang bisa dibuka dari layar Login (tanpa login).
+  static const serverCheckPublic = '/server-check';
+
   // Nama rute untuk context.goNamed(...).
   static const serverCheck = 'server-check';
   static const historyName = 'history';
@@ -55,6 +58,9 @@ String? authRedirect({
   required bool onboardingDone,
   required String location,
 }) {
+  // Alat bantu cek koneksi boleh dibuka kapan saja (untuk diagnosis).
+  if (location == AppRoutes.serverCheckPublic) return null;
+
   switch (status) {
     case AuthStatus.unknown:
       return location == AppRoutes.splash ? null : AppRoutes.splash;
@@ -96,6 +102,11 @@ GoRouter createRouter({
         path: AppRoutes.login,
         name: 'login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.serverCheckPublic,
+        builder: (context, state) =>
+            SetupCheckScreen(repository: systemRepository),
       ),
       GoRoute(
         path: AppRoutes.onboarding,

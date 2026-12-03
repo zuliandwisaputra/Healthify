@@ -92,6 +92,38 @@ flutter analyze
 flutter test
 ```
 
+## Masalah umum
+
+### "Login Google tidak valid" di layar Login
+
+Login Google di HP berhasil, tetapi server menolak token. Jalankan pemeriksaan otomatis (dari folder `backend`):
+
+```powershell
+php artisan healthify:check-firebase
+```
+
+Perbaiki setiap baris bertanda ✗ sesuai sarannya. Detail error juga tampil di aplikasi (saat `APP_DEBUG=true`) dan tercatat di `backend\storage\logs\laravel.log`.
+
+### `cURL error 60: SSL certificate problem` (sering di Windows)
+
+PHP belum tahu daftar sertifikat HTTPS, sehingga tidak bisa menghubungi Google.
+
+1. Pastikan file `C:\laragon\etc\ssl\cacert.pem` ada. Jika tidak ada, unduh dari <https://curl.se/ca/cacert.pem> dan simpan di folder itu.
+2. Cari lokasi `php.ini` yang dipakai:
+
+   ```powershell
+   php --ini
+   ```
+
+   Buka file pada baris *Loaded Configuration File* (atau Laragon → klik kanan → **PHP → php.ini**).
+3. Cari dua baris berikut, hapus tanda `;` di depannya, lalu isi seperti ini:
+
+   ```ini
+   curl.cainfo = "C:\laragon\etc\ssl\cacert.pem"
+   openssl.cafile = "C:\laragon\etc\ssl\cacert.pem"
+   ```
+4. Simpan, hentikan `php artisan serve` (**Ctrl+C**), lalu jalankan lagi, kemudian ulangi `php artisan healthify:check-firebase`.
+
 ## Rahasia yang tidak boleh di-commit
 
 `backend/.env`, `mobile/android/app/google-services.json`, dan `backend/storage/app/firebase/service-account.json` sudah masuk `.gitignore`. Simpan salinannya sendiri di tempat aman.

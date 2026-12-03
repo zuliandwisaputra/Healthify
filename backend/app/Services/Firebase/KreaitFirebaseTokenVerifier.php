@@ -4,6 +4,7 @@ namespace App\Services\Firebase;
 
 use App\Contracts\FirebaseTokenVerifier;
 use App\Exceptions\InvalidFirebaseTokenException;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Kreait\Firebase\Contract\Auth;
 use Kreait\Firebase\Exception\Auth\FailedToVerifyToken;
@@ -23,7 +24,16 @@ class KreaitFirebaseTokenVerifier implements FirebaseTokenVerifier
         try {
             $token = $this->auth->verifyIdToken($idToken, checkIfRevoked: true, leewayInSeconds: 60);
         } catch (FailedToVerifyToken|RevokedIdToken|InvalidArgumentException $e) {
-            throw new InvalidFirebaseTokenException(previous: $e);
+            // Penyebab asli dicatat di storage/logs/laravel.log agar mudah dilacak.
+            Log::warning('Verifikasi Firebase ID token gagal', ['error' => $e->getMessage()]);
+
+            // Saat development (APP_DEBUG=true) detailnya ikut tampil di aplikasi.
+            throw new InvalidFirebaseTokenException(
+                config('app.debug')
+                    ? 'Login Google tidak valid. Detail: '.$e->getMessage()
+                    : 'Login Google tidak valid. Silakan coba lagi.',
+                $e,
+            );
         }
 
         $claims = $token->claims();

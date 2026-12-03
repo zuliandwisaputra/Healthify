@@ -149,9 +149,16 @@ class CheckFirebaseCommand extends Command
         $diff = abs(Carbon::parse($date)->diffInSeconds(now()));
 
         if ($diff > 60) {
+            $hours = (int) round($diff / 3600);
+            // Selisih kelipatan jam (mis. 7 jam) = zona waktu Windows salah, bukan jam yang telat.
+            $isTimezone = $hours >= 1 && abs($diff - $hours * 3600) < 300;
+
             $this->failed(
-                'Jam laptop meleset '.(int) $diff.' detik dari jam internet',
-                'Windows: Settings > Time & language > Date & time > klik "Sync now".',
+                'Jam laptop meleset '.(int) $diff.' detik'.($isTimezone ? " (± {$hours} jam)" : '').' dari jam internet',
+                $isTimezone
+                    ? 'Zona waktu Windows salah. Settings > Time & language > Date & time: nyalakan "Set time automatically" '
+                        .'dan "Set time zone automatically" (atau pilih UTC+07:00 Jakarta), lalu klik "Sync now".'
+                    : 'Windows: Settings > Time & language > Date & time > klik "Sync now".',
             );
 
             return;
@@ -172,7 +179,10 @@ class CheckFirebaseCommand extends Command
             }
             $this->passed('Kunci service account diterima Firebase');
         } catch (Throwable $e) {
-            $this->failed('Firebase menolak kunci server: '.$e->getMessage(), 'Buat kunci baru (Generate new private key) lalu ganti file service-account.json.');
+            $hint = str_contains($e->getMessage(), 'invalid_grant')
+                ? 'Biasanya karena jam/zona waktu laptop salah. Perbaiki jam dulu; jika masih gagal, buat kunci baru (Generate new private key).'
+                : 'Buat kunci baru (Generate new private key) lalu ganti file service-account.json.';
+            $this->failed('Firebase menolak kunci server: '.$e->getMessage(), $hint);
         }
     }
 

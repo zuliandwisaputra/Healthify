@@ -67,4 +67,17 @@ class FirebaseDiagnosticsTest extends TestCase
             ->expectsOutputToContain('cacert.pem')
             ->assertFailed();
     }
+
+    public function test_check_command_detects_wrong_windows_timezone(): void
+    {
+        config(['firebase.projects.app.credentials' => null]);
+        Http::fake(['*' => Http::response('{}', 200, [
+            'Date' => now()->subHours(7)->subSeconds(15)->toRfc7231String(),
+        ])]);
+
+        $this->artisan('healthify:check-firebase')
+            ->expectsOutputToContain('(± 7 jam)')
+            ->expectsOutputToContain('Zona waktu Windows salah')
+            ->assertFailed();
+    }
 }

@@ -244,33 +244,71 @@ Before delivering any UI code, verify:
 
 **Alasan:** persona utama mencakup Bu Sari (54 th). Prioritas skill #1 (aksesibilitas) dan #2 (target sentuh) diutamakan.
 
-### Gaya: "Accessible & Ethical", bukan Neumorphism
-Neumorphism ditandai skill sebagai *accessibility risk: high* (bayangan timbul berkontras rendah). Diganti:
-- Kartu Material 3 datar dengan **border 1 px** (`outlineVariant`) + elevasi rendah, radius **16**.
-- Kontras teks ≥ 4.5:1, ikon/elemen grafis ≥ 3:1.
+### Gaya: "Daun" (Opsi E), prinsip tetap "Accessible & Ethical"
+Dipilih pemilik pada 4 Des 2026 setelah membandingkan beberapa mockup
+(menggantikan gaya kartu datar cyan dan percobaan "Kaca iOS").
+Neumorphism tetap tidak dipakai (*accessibility risk: high*).
+- **Header hijau melengkung** (`LeafHeader`): gradasi hutan `#1F5C46 → #17493A`,
+  sudut bawah 40, hiasan daun lime transparan. Teks/ikon di atasnya putih.
+  Layar tab memakai `AppPage(headerStatusBar: true)` agar status bar tetap
+  hijau (ikon putih terbaca) saat isi digulir.
+- **Latar krem** `#F7F5EE`, **kartu putih** ber-border 1 px `#ECE8DC`, radius **24**
+  (bentuk *superellipse*). Kartu penting (obat berikutnya) boleh naik menimpa
+  header (`OverlapUp`) dengan bayangan hijau tipis.
+- **Aksen lime** `#D9F99D` hanya untuk sorotan kecil: ring Skor Sehat, pill
+  status, hari terpilih, tombol di atas header. Teks di atas lime `#1A2E05`.
+- **Tab bar putih melayang** (`AppTabBar`): tab aktif = pill hijau muda
+  `#DCEFD9` + ikon terisi + label tebal (bukan warna saja). Label dibatasi
+  130% agar bar tidak pecah.
+- Kontras teks ≥ 4.5:1, ikon/elemen grafis ≥ 3:1 (dikunci `test/app/theme_test.dart`).
 - Target sentuh **≥ 48 dp** (PRD bagian 9), jarak antar target ≥ 8 dp.
-- Teks isi minimal 16 sp; hormati pengaturan ukuran font sistem (jangan kunci `textScaler`).
+- Hormati pengaturan ukuran font sistem (jangan kunci `textScaler`), diuji 130%.
 - Ikon: Material Symbols (rounded). **Dilarang emoji sebagai ikon.**
 - Status tidak boleh hanya mengandalkan warna (selalu ada ikon/teks: "Diminum", "Terlewat").
 
+### Logo
+Tiga lingkaran bertumpuk ("bloom", `BloomPainter` di `lib/widgets/brand_mark.dart`)
+= kebiasaan sehat + orang tersayang yang saling terhubung. **Bukan hati/salib**
+agar tidak terasa seperti aplikasi medis. Versi utama: bloom hijau hutan di
+lingkaran lime; versi ubin: bloom lime di kotak hijau hutan.
+
 ### Tipografi
-Atkinson Hyperlegible (judul & isi) lewat `google_fonts`. Skala: display 40, headline 28, title 20, body 16, label 14.
+**Plus Jakarta Sans** (SIL OFL, dibundel di `assets/fonts`, subset Latin,
+bobot 400–800). Huruf geometris yang ramah; angka besar memakai w800.
+Skala: display 42/32, headline 26/21, title 19/16/14, body 16/15, label 16/13/11.5.
+Letter-spacing diatur eksplisit (judul negatif, teks kecil 0), bukan bawaan M3.
 
 ### Peran warna (hasil cek kontras WCAG)
-| Peran M3 | Terang | Gelap | Catatan |
+| Peran | Terang | Gelap | Catatan |
 |---|---|---|---|
-| primary | `#0E7490` | `#22D3EE` | `#0891B2` (brand) hanya 3.68:1 vs putih → dipakai sebagai warna grafis, bukan teks |
-| onPrimary | `#FFFFFF` (5.36) | `#0F172A` (9.88) | |
-| primaryContainer | `#CFFAFE` | `#164E63` | |
-| tertiary (aksen sehat) | `#047857` | `#34D399` | `#059669` (brand) dipakai untuk ring/grafik |
-| onTertiary | `#FFFFFF` (5.48) | `#0F172A` (9.29) | |
-| error | `#DC2626` (4.83) | `#F87171` | khusus peringatan (obat terlewat), **bukan** tombol utama |
-| surface / background | `#FFFFFF` / `#ECFEFF` | `#1E293B` / `#0F172A` | |
-| onSurface | `#164E63` (8.76) | `#E2E8F0` (11.87) | |
-| onSurfaceVariant | `#475569` (7.28) | `#94A3B8` (5.71) | teks sekunder |
-| outlineVariant | `#A5F3FC` | `#334155` | border kartu |
+| primary / tombol utama | `#1F5C46` (putih di atasnya 7.84) | `#D9F99D` (teks `#1A2E05`, 12.52) | |
+| background | `#F7F5EE` | `#0D1411` | krem / hijau sangat gelap |
+| card / surface | `#FFFFFF` | `#16201B` | border `#ECE8DC` / `#24302A` |
+| label (teks utama) | `#17352A` (13.3) | `#EEF3EF` (14.88) | |
+| label2 (teks sekunder) | `#5B6B63` (5.63 di kartu, 5.16 di krem) | `#A3B5AB` (7.76) | |
+| onHeader2 | `#BFD8C8` (5.18 di header) | sama | teks kecil di header |
+| selectedPill | `#DCEFD9` (teks `#1F5C46`, 6.5) | `#29473A` (teks lime, 8.75) | tab aktif |
+| error | `#BE123C` | `#FDA4AF` | khusus peringatan, **bukan** tombol utama |
 
-Warna grafis metrik (ring Skor Sehat, grafik): brand cyan `#0891B2`, hijau `#059669`, + warna per metrik ditentukan di Fase 2 dengan cek kontras ≥ 3:1.
+Warna metrik (grafis ≥ 3:1 / teks ≥ 4.5:1 terhadap kartu putih):
+langkah `#EA580C`/`#C2410C`, air `#0284C7`/`#0369A1`, tidur `#7C3AED`/`#6D28D9`,
+mood `#D97706`/`#B45309`, obat `#E11D48`/`#BE123C`, sehat `#2F7D5A`/`#2A7353`.
+Versi gelap ada di `AppPalette.dark` (`lib/app/theme.dart`).
+
+### Komponen Flutter (`lib/widgets/surface.dart`)
+| Komponen | Pakai untuk |
+|---|---|
+| `AppPage` | kerangka layar (latar krem, opsi `headerStatusBar`) |
+| `LeafHeader` + `HeaderBar` + `HeaderButton` | header hijau layar tab (judul, eyebrow, tombol 48 dp) |
+| `OverlapUp` | kartu yang menimpa tepi bawah header |
+| `AppCard`, `SectionCard` | kartu putih ber-border |
+| `CardList` + `ListRow` | daftar dalam satu kartu dengan pemisah |
+| `TintIcon`, `SoftBar`, `SectionHeader` | ikon berlatar warna, batang progres, judul bagian |
+| `pagePadding` / `bodyPadding` | padding isi yang memperhitungkan status bar & tab bar melayang |
+
+Sub-layar (form, riwayat, kartu darurat) memakai `Scaffold` + `AppBar` biasa;
+tampilannya ikut tema. Daftar di sub-layar wajib memakai `pagePadding(...)`
+agar tombol terakhir tidak tertutup tab bar.
 
 ### Motion (skill flutter-animations)
 - Animasi implisit dulu (`AnimatedSwitcher`, `TweenAnimationBuilder`); `AnimationController` hanya jika perlu.

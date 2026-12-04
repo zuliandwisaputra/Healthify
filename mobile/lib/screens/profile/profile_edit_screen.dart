@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../models/app_user.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/surface.dart';
 
 /// Ubah profil (PRD FR-9.1): nama & data dasar → `PUT /api/me`.
 class ProfileEditScreen extends StatefulWidget {
@@ -60,7 +61,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: pagePadding(context, hasAppBar: true),
           children: [
             TextFormField(
               controller: _name,

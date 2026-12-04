@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/theme.dart';
 import '../../core/date_utils.dart';
 import '../../models/daily_goals.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/surface.dart';
 import '../../widgets/goal_stepper.dart';
 import '../../widgets/state_views.dart';
 
@@ -37,12 +39,14 @@ class _GoalsEditScreenState extends State<GoalsEditScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final p = AppPalette.of(context);
+    return AppPage(
       appBar: AppBar(title: const Text('Target harian')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: pagePadding(context, hasAppBar: true),
         children: [
           GoalStepper(
+            color: p.steps,
             icon: Icons.directions_walk_rounded,
             label: 'Langkah',
             value: _goals.steps,
@@ -54,6 +58,7 @@ class _GoalsEditScreenState extends State<GoalsEditScreen> {
                 setState(() => _goals = _goals.copyWith(steps: v)),
           ),
           GoalStepper(
+            color: p.water,
             icon: Icons.water_drop_rounded,
             label: 'Minum air',
             value: _goals.waterMl,
@@ -65,6 +70,7 @@ class _GoalsEditScreenState extends State<GoalsEditScreen> {
                 setState(() => _goals = _goals.copyWith(waterMl: v)),
           ),
           GoalStepper(
+            color: p.sleep,
             icon: Icons.bedtime_rounded,
             label: 'Tidur',
             value: _goals.sleepMinutes,

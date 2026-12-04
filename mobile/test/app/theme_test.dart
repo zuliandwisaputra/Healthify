@@ -12,12 +12,14 @@ double _contrast(Color a, Color b) {
 }
 
 void main() {
-  // Mengunci keputusan design-system/healthify/MASTER.md:
+  // Mengunci keputusan design-system/healthify/MASTER.md (gaya "Daun"):
   // teks >= 4.5:1, elemen grafis >= 3:1.
-  for (final (name, scheme) in [
-    ('terang', AppColors.light),
-    ('gelap', AppColors.dark),
+  for (final (name, theme, p) in [
+    ('terang', AppTheme.light, AppPalette.light),
+    ('gelap', AppTheme.dark, AppPalette.dark),
   ]) {
+    final scheme = theme.colorScheme;
+
     group('kontras tema $name', () {
       final textPairs = <String, (Color, Color)>{
         'onPrimary/primary': (scheme.onPrimary, scheme.primary),
@@ -31,10 +33,6 @@ void main() {
           scheme.onPrimaryContainer,
           scheme.primaryContainer,
         ),
-        'onSecondaryContainer/secondaryContainer': (
-          scheme.onSecondaryContainer,
-          scheme.secondaryContainer,
-        ),
         'onTertiaryContainer/tertiaryContainer': (
           scheme.onTertiaryContainer,
           scheme.tertiaryContainer,
@@ -43,6 +41,24 @@ void main() {
           scheme.onErrorContainer,
           scheme.errorContainer,
         ),
+        // Teks di kartu & latar krem.
+        'label/card': (p.label, p.card),
+        'label2/card': (p.label2, p.card),
+        'label2/background': (p.label2, p.background),
+        // Teks di header hijau.
+        'onHeader/header': (p.onHeader, p.header.last),
+        'onHeader2/header': (p.onHeader2, p.header.first),
+        // Pill lime, tombol utama, tab aktif.
+        'onLime/lime': (p.onLime, p.lime),
+        'onButton/button': (p.onButton, p.button),
+        'onSelectedPill/selectedPill': (p.onSelectedPill, p.selectedPill),
+        // Warna teks tiap kategori di kartu.
+        'stepsText/card': (p.stepsText, p.card),
+        'waterText/card': (p.waterText, p.card),
+        'sleepText/card': (p.sleepText, p.card),
+        'moodText/card': (p.moodText, p.card),
+        'medText/card': (p.medText, p.card),
+        'greenText/card': (p.greenText, p.card),
       };
 
       textPairs.forEach((label, pair) {
@@ -50,31 +66,38 @@ void main() {
           expect(_contrast(pair.$1, pair.$2), greaterThanOrEqualTo(4.5));
         });
       });
+
+      // Ikon & batang progres (elemen grafis) di kartu.
+      final graphics = <String, Color>{
+        'steps': p.steps,
+        'water': p.water,
+        'sleep': p.sleep,
+        'mood': p.mood,
+        'med': p.med,
+        'green': p.green,
+      };
+      graphics.forEach((label, color) {
+        test('grafik $label/card >= 3:1', () {
+          expect(_contrast(color, p.card), greaterThanOrEqualTo(3));
+        });
+      });
     });
   }
-
-  test('warna brand untuk grafik >= 3:1 terhadap permukaan', () {
-    expect(
-      _contrast(AppColors.brandCyan, AppColors.light.surface),
-      greaterThanOrEqualTo(3),
-    );
-    expect(
-      _contrast(AppColors.brandGreen, AppColors.light.surface),
-      greaterThanOrEqualTo(3),
-    );
-    expect(
-      _contrast(AppColors.brandCyanDark, AppColors.dark.surface),
-      greaterThanOrEqualTo(3),
-    );
-    expect(
-      _contrast(AppColors.brandGreenDark, AppColors.dark.surface),
-      greaterThanOrEqualTo(3),
-    );
-  });
 
   test('tombol memakai tinggi minimal 48 dp', () {
     final style = AppTheme.light.filledButtonTheme.style!;
     final size = style.minimumSize!.resolve(<WidgetState>{})!;
     expect(size.height, greaterThanOrEqualTo(AppTheme.minTouchTarget));
+  });
+
+  test('font Plus Jakarta Sans dipakai di semua gaya teks', () {
+    final t = AppTheme.light.textTheme;
+    for (final style in [t.displaySmall, t.titleLarge, t.bodyMedium]) {
+      expect(style?.fontFamily, AppTheme.fontFamily);
+    }
+    expect(
+      AppTheme.light.appBarTheme.titleTextStyle?.fontFamily,
+      AppTheme.fontFamily,
+    );
   });
 }

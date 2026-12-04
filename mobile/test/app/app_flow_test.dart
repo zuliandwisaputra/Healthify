@@ -231,7 +231,13 @@ void main() {
 
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Keluar'), 200);
+    // Gulir sampai "Keluar" tidak tertutup tab bar yang melayang.
+    await tester.scrollUntilVisible(
+      find.text('Keluar').hitTestable(),
+      200,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Keluar'));
     await tester.pumpAndSettle();
     expect(find.text('Keluar dari Healthify?'), findsOneWidget);

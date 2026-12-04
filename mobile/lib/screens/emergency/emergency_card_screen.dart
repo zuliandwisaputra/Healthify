@@ -9,6 +9,7 @@ import '../../core/api_client.dart';
 import '../../models/emergency_card.dart';
 import '../../repositories/emergency_repo.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/surface.dart';
 
 /// S13 Kartu Darurat. Kartu tetap bisa dibuka saat offline karena salinannya
 /// disimpan di SharedPreferences (PRD FR-8.2).
@@ -127,7 +128,7 @@ class _EmergencyCardScreenState extends State<EmergencyCardScreen> {
         final card => RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: pagePadding(context, hasAppBar: true),
             children: [
               if (_fromCache) const _OfflineBanner(),
               _CardView(card: card),

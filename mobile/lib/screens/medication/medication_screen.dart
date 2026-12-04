@@ -4,9 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/router.dart';
+import '../../app/theme.dart';
 import '../../core/load_state.dart';
 import '../../models/medication.dart';
 import '../../providers/medication_provider.dart';
+import '../../widgets/surface.dart';
+import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
 
 /// Hari ISO 1–7 → singkatan bahasa Indonesia.
@@ -24,53 +27,162 @@ class MedicationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meds = context.watch<MedicationProvider>();
+    void addNew() => context.goNamed(AppRoutes.medicationNewName);
+    final active = meds.medications.where((m) => m.isActive).length;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Obat')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.goNamed(AppRoutes.medicationNewName),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Tambah obat'),
-      ),
-      body: switch (meds.state) {
-        LoadState.error when meds.medications.isEmpty => ErrorView(
-          message: meds.errorMessage ?? 'Terjadi kesalahan.',
-          onRetry: meds.load,
-        ),
-        LoadState.idle || LoadState.loading when meds.medications.isEmpty =>
-          const LoadingView(message: 'Memuat obat…'),
-        _ when meds.medications.isEmpty => EmptyView(
-          icon: Icons.medication_rounded,
-          title: 'Belum ada obat',
-          message:
-              'Tambahkan obat rutin beserta jam minumnya. Healthify akan '
-              'mengingatkanmu, dan pendamping diberi tahu jika terlewat.',
-          action: FilledButton.icon(
-            onPressed: () => context.goNamed(AppRoutes.medicationNewName),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Tambah obat pertama'),
+    final header = LeafHeader(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HeaderBar(
+            eyebrow: active == 0
+                ? 'Pengingat minum obat'
+                : '$active obat aktif',
+            title: 'Obat',
+            actions: [
+              HeaderButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Tambah obat',
+                onPressed: addNew,
+              ),
+            ],
           ),
+          if (meds.todayDoses.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _AdherenceHeader(meds: meds),
+          ],
+        ],
+      ),
+    );
+    final padding = bodyPadding(context);
+
+    return AppPage(
+      headerStatusBar: true,
+      body: switch (meds.state) {
+        LoadState.error when meds.medications.isEmpty => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            header,
+            ErrorView(
+              message: meds.errorMessage ?? 'Terjadi kesalahan.',
+              onRetry: meds.load,
+            ),
+          ],
+        ),
+        LoadState.idle ||
+        LoadState.loading when meds.medications.isEmpty => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            header,
+            const SizedBox(
+              height: 160,
+              child: LoadingView(message: 'Memuat obat…'),
+            ),
+          ],
+        ),
+        _ when meds.medications.isEmpty => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            header,
+            const SizedBox(height: 24),
+            EmptyView(
+              icon: Icons.medication_rounded,
+              title: 'Belum ada obat',
+              message:
+                  'Tambahkan obat rutin dan jam minumnya. Pendamping '
+                  'diberi tahu jika terlewat.',
+              action: FilledButton.icon(
+                onPressed: addNew,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Tambah obat pertama'),
+              ),
+            ),
+          ],
         ),
         _ => RefreshIndicator(
           onRefresh: meds.load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: EdgeInsets.only(bottom: padding.bottom),
             children: [
-              _TodayDoses(meds: meds),
-              const SizedBox(height: 24),
-              Text(
-                'Daftar obat',
-                style: Theme.of(context).textTheme.titleMedium,
+              header,
+              Padding(
+                padding: padding.copyWith(bottom: 0, top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TodayDoses(meds: meds),
+                    const SectionHeader('Daftar obat'),
+                    CardList(
+                      children: [
+                        for (final m in meds.medications)
+                          _MedicationTile(medication: m),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              for (final m in meds.medications) ...[
-                _MedicationTile(medication: m),
-                const SizedBox(height: 8),
-              ],
             ],
           ),
         ),
       },
+    );
+  }
+}
+
+/// Ring kepatuhan hari ini di header hijau (lime di atas jalur transparan).
+class _AdherenceHeader extends StatelessWidget {
+  const _AdherenceHeader({required this.meds});
+
+  final MedicationProvider meds;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = AppPalette.of(context);
+    final adherence = meds.adherence;
+    return Semantics(
+      label:
+          'Kepatuhan hari ini: ${adherence.taken} dari ${adherence.total} '
+          'dosis diminum',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          ProgressRing(
+            value: adherence.taken / adherence.total,
+            colors: [p.lime],
+            trackColor: Colors.white.withValues(alpha: 0.14),
+            size: 76,
+            strokeWidth: 9,
+            child: Text(
+              '${adherence.taken}/${adherence.total}',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: p.onHeader,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Kepatuhan hari ini',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: p.onHeader2,
+                  ),
+                ),
+                Text(
+                  '${adherence.taken} dari ${adherence.total} dosis diminum',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: p.onHeader,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -108,32 +220,42 @@ class _TodayDoses extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final adherence = meds.adherence;
+    final p = AppPalette.of(context);
 
-    return SectionCard(
-      title: 'Jadwal hari ini',
-      icon: Icons.today_rounded,
-      trailing: adherence.total == 0
-          ? null
-          : Text(
-              '${adherence.taken}/${adherence.total} diminum',
-              style: theme.textTheme.labelLarge,
+    if (meds.todayDoses.isEmpty) {
+      return AppCard(
+        child: Row(
+          children: [
+            TintIcon(icon: Icons.event_available_rounded, color: p.green),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Tidak ada jadwal obat hari ini.',
+                style: theme.textTheme.bodyLarge,
+              ),
             ),
-      child: meds.todayDoses.isEmpty
-          ? Text(
-              'Tidak ada jadwal obat hari ini.',
-              style: theme.textTheme.bodyMedium,
-            )
-          : Column(
-              children: [
-                for (final dose in meds.todayDoses)
-                  _DoseRow(
-                    dose: dose,
-                    overdue: meds.isOverdue(dose),
-                    onMark: (status) => _mark(context, dose, status),
-                  ),
-              ],
-            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Jadwal hari ini'),
+        CardList(
+          indent: 16,
+          children: [
+            for (final dose in meds.todayDoses)
+              _DoseRow(
+                dose: dose,
+                overdue: meds.isOverdue(dose),
+                isNext: identical(dose, meds.nextDose),
+                onMark: (status) => _mark(context, dose, status),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -142,43 +264,65 @@ class _DoseRow extends StatelessWidget {
   const _DoseRow({
     required this.dose,
     required this.overdue,
+    required this.isNext,
     required this.onMark,
   });
 
   final MedicationDose dose;
   final bool overdue;
+  final bool isNext;
   final ValueChanged<DoseStatus> onMark;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final p = AppPalette.of(context);
     final time = DateFormat.Hm().format(dose.scheduledAt);
+    final pending = dose.status == DoseStatus.pending;
+    final compact = theme.textTheme.titleSmall;
 
-    final Widget trailing = switch (dose.status) {
-      DoseStatus.pending => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton(
-            onPressed: () => onMark(DoseStatus.skipped),
-            child: const Text('Lewati'),
-          ),
-          FilledButton(
-            onPressed: () => onMark(DoseStatus.taken),
-            child: const Text('Diminum'),
-          ),
-        ],
-      ),
-      _ => _StatusChip(status: dose.status),
-    };
+    final Widget trailing = pending
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: p.label2,
+                  textStyle: compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                onPressed: () => onMark(DoseStatus.skipped),
+                child: const Text('Lewati'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.button,
+                  foregroundColor: p.onButton,
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  textStyle: compact,
+                ),
+                onPressed: () => onMark(DoseStatus.taken),
+                child: const Text('Diminum'),
+              ),
+            ],
+          )
+        : _StatusChip(status: dose.status);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
       child: Row(
         children: [
           SizedBox(
-            width: 56,
-            child: Text(time, style: theme.textTheme.titleMedium),
+            width: 52,
+            child: Text(
+              time,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: pending && (overdue || isNext) ? p.medText : p.label,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           Expanded(
             child: Column(
@@ -193,12 +337,13 @@ class _DoseRow extends StatelessWidget {
                       'pukul ${DateFormat.Hm().format(dose.takenAt!)}',
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: overdue ? scheme.error : scheme.onSurfaceVariant,
+                    color: overdue ? scheme.error : p.label2,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 4),
           trailing,
         ],
       ),
@@ -215,14 +360,12 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final p = AppPalette.of(context);
     final (icon, color) = switch (status) {
-      DoseStatus.taken => (Icons.check_circle_rounded, scheme.tertiary),
-      DoseStatus.skipped => (
-        Icons.remove_circle_outline_rounded,
-        scheme.onSurfaceVariant,
-      ),
+      DoseStatus.taken => (Icons.check_circle_rounded, p.greenText),
+      DoseStatus.skipped => (Icons.remove_circle_outline_rounded, p.label2),
       DoseStatus.missed => (Icons.error_rounded, scheme.error),
-      DoseStatus.pending => (Icons.schedule_rounded, scheme.onSurfaceVariant),
+      DoseStatus.pending => (Icons.schedule_rounded, p.label2),
     };
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -231,7 +374,7 @@ class _StatusChip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           status.label,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color),
         ),
       ],
     );
@@ -267,60 +410,31 @@ class _MedicationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = AppPalette.of(context);
     final m = medication;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.goNamed(
-          AppRoutes.medicationEditName,
-          pathParameters: {'id': '${m.id}'},
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-          child: Row(
-            children: [
-              Icon(
-                Icons.medication_rounded,
-                color: m.isActive
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      [m.name, if (m.dosage != null) m.dosage!].join(' · '),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      '${m.times.join(', ')} · ${describeDays(m.daysOfWeek)}'
-                      '${m.isActive ? '' : ' · nonaktif'}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Pilihan ${m.name}',
-                onSelected: (v) => v == 'edit'
-                    ? context.goNamed(
-                        AppRoutes.medicationEditName,
-                        pathParameters: {'id': '${m.id}'},
-                      )
-                    : _delete(context),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Ubah')),
-                  PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                ],
-              ),
-            ],
-          ),
-        ),
+    void edit() => context.goNamed(
+      AppRoutes.medicationEditName,
+      pathParameters: {'id': '${m.id}'},
+    );
+    return ListRow(
+      leading: TintIcon(
+        icon: Icons.medication_rounded,
+        color: m.isActive ? p.med : p.label2,
+      ),
+      title: [m.name, if (m.dosage != null) m.dosage!].join(' · '),
+      subtitle:
+          '${m.times.join(', ')} · ${describeDays(m.daysOfWeek)}'
+          '${m.isActive ? '' : ' · nonaktif'}',
+      onTap: edit,
+      chevron: false,
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Pilihan ${m.name}',
+        icon: Icon(Icons.more_horiz_rounded, color: p.label2),
+        onSelected: (v) => v == 'edit' ? edit() : _delete(context),
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'edit', child: Text('Ubah')),
+          PopupMenuItem(value: 'delete', child: Text('Hapus')),
+        ],
       ),
     );
   }

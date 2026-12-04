@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme.dart';
+import 'surface.dart';
+
 /// State loading layar penuh (PRD bagian 9).
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key, this.message = 'Memuat…'});
@@ -62,7 +65,7 @@ class EmptyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     icon: icon,
-    iconColor: Theme.of(context).colorScheme.primary,
+    iconColor: AppPalette.of(context).greenText,
     title: title,
     message: message,
     action: action,
@@ -95,22 +98,30 @@ class _MessageView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 56, color: iconColor),
-              const SizedBox(height: 16),
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 44, color: iconColor),
+              ),
+              const SizedBox(height: 20),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
+                style: theme.textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
+                style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              if (action != null) ...[const SizedBox(height: 20), action!],
+              if (action != null) ...[const SizedBox(height: 24), action!],
             ],
           ),
         ),
@@ -119,46 +130,73 @@ class _MessageView extends StatelessWidget {
   }
 }
 
-/// Kartu bagian dengan judul (dipakai di Beranda, Catat, Kartu Darurat).
+/// Kartu kaca dengan judul kategori (dipakai di Beranda, Catat, Obat,
+/// Kartu Darurat). [color] memberi warna kategori pada ikon & judul.
 class SectionCard extends StatelessWidget {
   const SectionCard({
     super.key,
     required this.title,
     required this.child,
     this.icon,
+    this.color,
     this.trailing,
+    this.cardColor,
+    this.borderColor,
+    this.iconBackground,
   });
 
   final String title;
   final IconData? icon;
+
+  /// Warna ikon kategori (mis. oranye untuk langkah).
+  final Color? color;
   final Widget? trailing;
   final Widget child;
+  final Color? cardColor;
+  final Color? borderColor;
+  final Color? iconBackground;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    final p = AppPalette.of(context);
+    return AppCard(
+      color: cardColor,
+      borderColor: borderColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
+                  TintIcon(
+                    icon: icon!,
+                    color: color ?? p.green,
+                    size: 40,
+                    background: iconBackground,
+                  ),
+                  const SizedBox(width: 12),
                 ],
                 Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
                 ),
                 ?trailing,
               ],
             ),
-            const SizedBox(height: 12),
-            child,
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
   }

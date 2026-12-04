@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
+
+/// Satu tab di [AppTabBar].
+typedef AppTab = ({IconData icon, IconData selectedIcon, String label});
+
 /// Bottom navigation 5 tab (PRD bagian 5). Memakai StatefulShellRoute
 /// sehingga posisi scroll & riwayat tiap tab tidak hilang saat berpindah.
 class HomeShell extends StatelessWidget {
@@ -8,30 +13,30 @@ class HomeShell extends StatelessWidget {
 
   final StatefulNavigationShell navigationShell;
 
-  static const _destinations = [
-    NavigationDestination(
-      icon: Icon(Icons.home_outlined),
-      selectedIcon: Icon(Icons.home_rounded),
+  static const tabs = <AppTab>[
+    (
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
       label: 'Beranda',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.edit_note_outlined),
-      selectedIcon: Icon(Icons.edit_note_rounded),
+    (
+      icon: Icons.edit_note_outlined,
+      selectedIcon: Icons.edit_note_rounded,
       label: 'Catat',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.groups_outlined),
-      selectedIcon: Icon(Icons.groups_rounded),
+    (
+      icon: Icons.groups_outlined,
+      selectedIcon: Icons.groups_rounded,
       label: 'Circle',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.medication_outlined),
-      selectedIcon: Icon(Icons.medication_rounded),
+    (
+      icon: Icons.medication_outlined,
+      selectedIcon: Icons.medication_rounded,
       label: 'Obat',
     ),
-    NavigationDestination(
-      icon: Icon(Icons.person_outline_rounded),
-      selectedIcon: Icon(Icons.person_rounded),
+    (
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
       label: 'Profil',
     ),
   ];
@@ -52,11 +57,143 @@ class HomeShell extends StatelessWidget {
         if (!didPop) _onSelect(0);
       },
       child: Scaffold(
+        // Isi tab mengalir di belakang tab bar yang melayang.
+        extendBody: true,
         body: navigationShell,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: navigationShell.currentIndex,
-          onDestinationSelected: _onSelect,
-          destinations: _destinations,
+        bottomNavigationBar: AppTabBar(
+          tabs: tabs,
+          currentIndex: navigationShell.currentIndex,
+          onSelect: _onSelect,
+        ),
+      ),
+    );
+  }
+}
+
+/// Tab bar putih melayang (gaya "Daun"): tab aktif ditandai pill hijau
+/// muda + ikon terisi + warna (bukan warna saja).
+class AppTabBar extends StatelessWidget {
+  const AppTabBar({
+    super.key,
+    required this.tabs,
+    required this.currentIndex,
+    required this.onSelect,
+  });
+
+  final List<AppTab> tabs;
+  final int currentIndex;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(28),
+      side: BorderSide(color: p.separator),
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        bottomInset > 0 ? bottomInset : 14,
+      ),
+      // Label tab dibatasi 130% agar bar tidak pecah saat font diperbesar.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: shape,
+            color: p.card,
+            shadows: [
+              BoxShadow(
+                color: p.shadow,
+                blurRadius: 30,
+                spreadRadius: -14,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            child: Row(
+              children: [
+                for (var i = 0; i < tabs.length; i++)
+                  Expanded(
+                    child: _TabItem(
+                      tab: tabs[i],
+                      selected: i == currentIndex,
+                      onTap: () => onSelect(i),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabItem extends StatelessWidget {
+  const _TabItem({
+    required this.tab,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AppTab tab;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final color = selected ? p.onSelectedPill : p.label2;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: 54,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? p.selectedPill : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  selected ? tab.selectedIcon : tab.icon,
+                  size: 24,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                tab.label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: selected ? p.onSelectedPill : p.label2,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

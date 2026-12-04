@@ -4,17 +4,38 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/router.dart';
+import '../../app/theme.dart';
 import '../../core/date_utils.dart';
 import '../../core/health_score.dart';
 import '../../core/load_state.dart';
+import '../../models/daily_log.dart';
 import '../../models/medication.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/health_provider.dart';
 import '../../providers/medication_provider.dart';
+import '../../widgets/surface.dart';
 import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/user_avatar.dart';
 
-/// S4 Beranda: Skor Sehat hari ini, ring tiap metrik, obat berikutnya.
+/// Ikon & nama tingkat mood 1–5 (dipakai Beranda dan Catat).
+const moodLevels = [
+  (Icons.sentiment_very_dissatisfied_rounded, 'Buruk'),
+  (Icons.sentiment_dissatisfied_rounded, 'Kurang'),
+  (Icons.sentiment_neutral_rounded, 'Biasa'),
+  (Icons.sentiment_satisfied_rounded, 'Baik'),
+  (Icons.sentiment_very_satisfied_rounded, 'Sangat baik'),
+];
+
+/// Durasi ringkas, mis. 7j 20m.
+String shortDuration(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  if (h == 0) return '${m}m';
+  return m == 0 ? '${h}j' : '${h}j ${m}m';
+}
+
+/// S4 Beranda: header hijau berisi sapaan & Skor Sehat, lalu obat
+/// berikutnya (menumpang header) dan kotak aktivitas.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -28,56 +49,101 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Provider: sapaan hanya rebuild jika nama user berubah.
-    final firstName = context.select<AuthProvider, String?>(
-      (auth) => auth.user?.firstName,
+    // Provider: sapaan hanya rebuild jika nama/foto user berubah.
+    final (
+      firstName,
+      fullName,
+      avatarUrl,
+    ) = context.select<AuthProvider, (String?, String, String?)>(
+      (auth) =>
+          (auth.user?.firstName, auth.user?.name ?? '', auth.user?.avatarUrl),
     );
     final health = context.watch<HealthProvider>();
-    final today = DateFormat('EEEE, d MMMM y', 'id').format(DateTime.now());
+    final hasDoses = context.select<MedicationProvider, bool>(
+      (m) => m.todayDoses.isNotEmpty,
+    );
+    final today = DateFormat('EEEE, d MMMM', 'id').format(DateTime.now());
+    const overlap = 22.0;
 
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 72,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(firstName == null ? 'Halo!' : 'Halo, $firstName!'),
-            Text(
-              today,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        actions: const [
-          IconButton(
-            tooltip: 'Kotak notifikasi (segera hadir)',
-            onPressed: null,
-            icon: Icon(Icons.notifications_none_rounded),
-          ),
-          SizedBox(width: 8),
-        ],
-      ),
+    return AppPage(
+      headerStatusBar: true,
       body: switch (health.todayState) {
-        LoadState.error when health.todayLog == null => ErrorView(
-          message: health.errorMessage ?? 'Terjadi kesalahan.',
-          onRetry: () => _refresh(context),
+        LoadState.error when health.todayLog == null => SafeArea(
+          child: ErrorView(
+            message: health.errorMessage ?? 'Terjadi kesalahan.',
+            onRetry: () => _refresh(context),
+          ),
         ),
         LoadState.idle || LoadState.loading when health.todayLog == null =>
           const LoadingView(message: 'Memuat catatan hari ini…'),
         _ => RefreshIndicator(
           onRefresh: () => _refresh(context),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: EdgeInsets.zero,
             children: [
-              _ScoreCard(score: health.todayScore),
-              const SizedBox(height: 16),
-              _MetricsCard(health: health),
-              const SizedBox(height: 16),
-              const _NextDoseCard(),
-              const SizedBox(height: 16),
-              const _Shortcuts(),
+              LeafHeader(
+                overlap: hasDoses ? overlap : 0,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    HeaderBar(
+                      leading: UserAvatar(
+                        name: fullName,
+                        imageUrl: avatarUrl,
+                        size: 48,
+                        semanticLabel: 'Buka profil',
+                        onTap: () => context.go(AppRoutes.profile),
+                      ),
+                      eyebrow: today,
+                      title: firstName == null ? 'Halo!' : 'Halo, $firstName!',
+                      actions: const [
+                        HeaderButton(
+                          icon: Icons.notifications_none_rounded,
+                          tooltip: 'Kotak notifikasi (segera hadir)',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    _ScoreHeader(score: health.todayScore),
+                  ],
+                ),
+              ),
+              OverlapUp(
+                by: hasDoses ? overlap : 0,
+                child: Padding(
+                  padding: bodyPadding(context).copyWith(top: hasDoses ? 0 : 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _NextDoseCard(),
+                      SectionHeader(
+                        'Aktivitas',
+                        trailing: TextButton(
+                          onPressed: () =>
+                              context.goNamed(AppRoutes.historyName),
+                          child: const Text('Riwayat'),
+                        ),
+                      ),
+                      _MetricGrid(health: health),
+                      const SizedBox(height: 12),
+                      CardList(
+                        children: [
+                          ListRow(
+                            leading: TintIcon(
+                              icon: Icons.emergency_rounded,
+                              color: AppPalette.of(context).med,
+                            ),
+                            title: 'Kartu Darurat',
+                            subtitle: 'Bisa dibuka tanpa internet',
+                            onTap: () =>
+                                context.goNamed(AppRoutes.emergencyName),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -86,122 +152,76 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _ScoreCard extends StatelessWidget {
-  const _ScoreCard({required this.score});
+/// Ring Skor Sehat + label + ringkasan berapa metrik yang sudah dicatat.
+class _ScoreHeader extends StatelessWidget {
+  const _ScoreHeader({required this.score});
 
   final HealthScore score;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Text('Skor Sehat hari ini', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 16),
-            ScoreRing(score: score.total, label: score.label),
-            const SizedBox(height: 12),
-            Text(score.label, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              'Dari langkah, air, tidur, mood'
-              '${score.hasMedication ? ', dan obat' : ''}.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+    final p = AppPalette.of(context);
+    final recorded = [
+      score.steps > 0,
+      score.water > 0,
+      score.sleep > 0,
+      score.mood > 0,
+    ].where((v) => v).length;
 
-class _MetricsCard extends StatelessWidget {
-  const _MetricsCard({required this.health});
-
-  final HealthProvider health;
-
-  @override
-  Widget build(BuildContext context) {
-    final log = health.todayLog;
-    final goals = health.goals;
-    final meds = context.watch<MedicationProvider>().adherence;
-    void openLog() => context.go(AppRoutes.log);
-
-    final metrics = [
-      MetricRing(
-        icon: Icons.directions_walk_rounded,
-        label: 'Langkah',
-        value: '${thousands(log?.steps ?? 0)}\n/ ${thousands(goals.steps)}',
-        progress: (log?.steps ?? 0) / goals.steps,
-        onTap: openLog,
-      ),
-      MetricRing(
-        icon: Icons.water_drop_rounded,
-        label: 'Air',
-        value:
-            '${thousands(log?.waterMl ?? 0)}\n/ ${thousands(goals.waterMl)} ml',
-        progress: (log?.waterMl ?? 0) / goals.waterMl,
-        onTap: openLog,
-      ),
-      MetricRing(
-        icon: Icons.bedtime_rounded,
-        label: 'Tidur',
-        value: log?.sleepMinutes == null
-            ? 'Belum\ndicatat'
-            : sleepDuration(log!.sleepMinutes!).replaceFirst(' ', ' '),
-        progress: HealthScore.sleepRatio(log?.sleepMinutes),
-        onTap: openLog,
-      ),
-      MetricRing(
-        icon: Icons.mood_rounded,
-        label: 'Mood',
-        value: log?.mood == null ? 'Belum\ndicatat' : '${log!.mood} / 5',
-        progress: (log?.mood ?? 0) / 5,
-        onTap: openLog,
-      ),
-      if (meds.total > 0)
-        MetricRing(
-          icon: Icons.medication_rounded,
-          label: 'Obat',
-          value: '${meds.taken} / ${meds.total}\ndosis',
-          progress: meds.taken / meds.total,
-          onTap: () => context.go(AppRoutes.medication),
-        ),
-    ];
-
-    return SectionCard(
-      title: 'Capaian hari ini',
-      icon: Icons.insights_rounded,
-      trailing: health.sensorStatus == SensorStatus.active
-          ? Tooltip(
-              message: 'Sensor langkah aktif',
-              child: Icon(
-                Icons.sensors_rounded,
-                color: Theme.of(context).colorScheme.tertiary,
-              ),
-            )
-          : null,
-      // Wrap (bukan grid rasio tetap) agar tinggi mengikuti isi — aman saat
-      // ukuran font sistem diperbesar (skill flutter-fix-layout-issues).
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const spacing = 8.0;
-          final width = ((constraints.maxWidth - spacing * 2) / 3)
-              .floorToDouble();
-          return Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
+    return Row(
+      children: [
+        ScoreRing(score: score.total, label: score.label),
+        const SizedBox(width: 18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final m in metrics) SizedBox(width: width, child: m),
+              Text(
+                'Skor Sehat hari ini',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: p.onHeader2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                score.label,
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  color: p.onHeader,
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Pill lime: berapa dari 4 kebiasaan yang sudah dicatat.
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: p.lime,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.check_circle_rounded, size: 16, color: p.onLime),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        '$recorded dari 4 tercatat',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: p.onLime,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -213,51 +233,62 @@ class _NextDoseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final meds = context.watch<MedicationProvider>();
     final theme = Theme.of(context);
+    final p = AppPalette.of(context);
     final next = meds.nextDose;
 
+    // Tidak ada jadwal obat → kartu disembunyikan (layar tetap ringkas).
+    if (meds.todayDoses.isEmpty) return const SizedBox.shrink();
+
     final Widget content;
-    if (meds.state == LoadState.loading && meds.todayDoses.isEmpty) {
-      content = const LinearProgressIndicator();
-    } else if (meds.todayDoses.isEmpty) {
-      content = Text(
-        'Tidak ada jadwal obat hari ini.',
-        style: theme.textTheme.bodyMedium,
-      );
-    } else if (next == null) {
+    if (next == null) {
       content = Row(
         children: [
-          Icon(Icons.check_circle_rounded, color: theme.colorScheme.tertiary),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('Semua obat hari ini sudah ditandai.')),
+          TintIcon(icon: Icons.check_rounded, color: p.green),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Semua obat hari ini sudah ditandai.',
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
         ],
       );
     } else {
       final overdue = meds.isOverdue(next);
+      final time = DateFormat.Hm().format(next.scheduledAt);
       content = Row(
         children: [
+          TintIcon(icon: Icons.medication_rounded, color: p.med),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${next.medicationName}'
-                  '${next.dosage == null ? '' : ' · ${next.dosage}'}',
-                  style: theme.textTheme.titleMedium,
+                  '${next.dosage == null ? '' : ' ${next.dosage}'}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 Text(
-                  overdue
-                      ? 'Jadwal ${DateFormat.Hm().format(next.scheduledAt)} · sudah lewat'
-                      : 'Jadwal ${DateFormat.Hm().format(next.scheduledAt)}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: overdue
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
+                  overdue ? '$time · sudah lewat' : 'Jadwal $time',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: overdue ? theme.colorScheme.error : p.label2,
                   ),
                 ),
               ],
             ),
           ),
-          FilledButton.tonal(
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: p.button,
+              foregroundColor: p.onButton,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              textStyle: theme.textTheme.titleSmall,
+            ),
             onPressed: () async {
               final ok = await context.read<MedicationProvider>().markDose(
                 next,
@@ -270,53 +301,198 @@ class _NextDoseCard extends StatelessWidget {
                 );
               }
             },
-            child: const Text('Diminum'),
+            icon: const Icon(Icons.check_rounded, size: 20),
+            label: const Text('Diminum'),
           ),
         ],
       );
     }
 
-    return SectionCard(
-      title: 'Obat berikutnya',
-      icon: Icons.medication_rounded,
-      trailing: TextButton(
-        onPressed: () => context.go(AppRoutes.medication),
-        child: const Text('Lihat'),
-      ),
+    return AppCard(
+      elevated: true,
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      onTap: () => context.go(AppRoutes.medication),
       child: content,
     );
   }
 }
 
-class _Shortcuts extends StatelessWidget {
-  const _Shortcuts();
+/// Kotak metrik 2 kolom. Tinggi mengikuti isi (aman saat
+/// font sistem diperbesar — skill flutter-fix-layout-issues).
+class _MetricGrid extends StatelessWidget {
+  const _MetricGrid({required this.health});
+
+  final HealthProvider health;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          ListTile(
-            minTileHeight: 56,
-            leading: const Icon(Icons.history_rounded),
-            title: const Text('Riwayat catatan'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.goNamed(AppRoutes.historyName),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            minTileHeight: 56,
-            leading: Icon(
-              Icons.emergency_rounded,
-              color: Theme.of(context).colorScheme.error,
+    final p = AppPalette.of(context);
+    final log = health.todayLog;
+    final goals = health.goals;
+    void openLog() => context.go(AppRoutes.log);
+
+    final steps = log?.steps ?? 0;
+    final water = log?.waterMl ?? 0;
+    final sleep = log?.sleepMinutes;
+    final mood = log?.mood;
+
+    final tiles = [
+      _MetricTile(
+        icon: Icons.directions_walk_rounded,
+        label: 'Langkah',
+        color: p.steps,
+        value: thousands(steps),
+        caption: 'dari ${thousands(goals.steps)}',
+        trailing: health.sensorStatus == SensorStatus.active
+            ? Tooltip(
+                message: 'Sensor langkah aktif',
+                child: Icon(Icons.sensors_rounded, size: 18, color: p.label2),
+              )
+            : null,
+        visual: SoftBar(value: steps / goals.steps, color: p.steps),
+        onTap: openLog,
+      ),
+      _MetricTile(
+        icon: Icons.water_drop_rounded,
+        label: 'Air',
+        color: p.water,
+        value: thousands(water),
+        unit: 'ml',
+        caption: 'dari ${thousands(goals.waterMl)} ml',
+        visual: SoftBar(value: water / goals.waterMl, color: p.water),
+        onTap: openLog,
+      ),
+      _MetricTile(
+        icon: Icons.bedtime_rounded,
+        label: 'Tidur',
+        color: p.sleep,
+        value: sleep == null ? '–' : shortDuration(sleep),
+        caption: _sleepCaption(log),
+        visual: SoftBar(value: HealthScore.sleepRatio(sleep), color: p.sleep),
+        onTap: openLog,
+      ),
+      _MetricTile(
+        icon: mood == null
+            ? Icons.sentiment_satisfied_rounded
+            : moodLevels[mood - 1].$1,
+        label: 'Mood',
+        color: p.mood,
+        value: mood == null ? '–' : moodLevels[mood - 1].$2,
+        caption: mood == null ? 'Belum dicatat' : 'Hari ini',
+        visual: SoftBar(value: (mood ?? 0) / 5, color: p.mood),
+        onTap: openLog,
+      ),
+    ];
+
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 12),
+                Expanded(child: tiles[i + 1]),
+              ],
             ),
-            title: const Text('Kartu Darurat'),
-            subtitle: const Text('Bisa dibuka walau tanpa internet'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.goNamed(AppRoutes.emergencyName),
           ),
         ],
+      ],
+    );
+  }
+
+  static String _sleepCaption(DailyLog? log) {
+    if (log?.sleepMinutes == null) return 'Belum dicatat';
+    if (log!.bedTime != null && log.wakeTime != null) {
+      return '${log.bedTime!.replaceAll(':', '.')} – '
+          '${log.wakeTime!.replaceAll(':', '.')}';
+    }
+    return 'Ideal 7–9 jam';
+  }
+}
+
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.value,
+    required this.caption,
+    required this.onTap,
+    this.unit,
+    this.visual,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final String value;
+  final String? unit;
+  final String caption;
+  final Widget? visual;
+  final Widget? trailing;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = AppPalette.of(context);
+    return Semantics(
+      button: true,
+      label: '$label: $value${unit == null ? '' : ' $unit'}, $caption',
+      excludeSemantics: true,
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TintIcon(icon: icon, color: color),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: theme.textTheme.labelMedium),
+                      Text.rich(
+                        TextSpan(
+                          text: value,
+                          children: [
+                            if (unit != null)
+                              TextSpan(
+                                text: ' $unit',
+                                style: theme.textTheme.labelMedium,
+                              ),
+                          ],
+                        ),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            const Spacer(),
+            const SizedBox(height: 12),
+            ?visual,
+            const SizedBox(height: 6),
+            Text(
+              caption,
+              style: theme.textTheme.bodySmall?.copyWith(color: p.label2),
+            ),
+          ],
+        ),
       ),
     );
   }

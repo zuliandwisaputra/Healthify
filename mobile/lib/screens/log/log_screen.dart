@@ -3,57 +3,113 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/theme.dart';
 import '../../core/date_utils.dart';
 import '../../core/load_state.dart';
 import '../../models/daily_log.dart';
 import '../../providers/health_provider.dart';
+import '../../widgets/surface.dart';
 import '../../widgets/state_views.dart';
+import '../home/home_screen.dart' show moodLevels;
 
 /// S5 Catat Harian: langkah, air, tidur, berat, mood & energi per tanggal.
 class LogScreen extends StatelessWidget {
   const LogScreen({super.key});
 
+  Future<void> _pickDate(BuildContext context) async {
+    final health = context.read<HealthProvider>();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: health.selectedDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now(),
+      helpText: 'Pilih tanggal catatan',
+    );
+    if (picked != null) await health.selectDate(picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final health = context.watch<HealthProvider>();
     final log = health.selectedLog;
+    final isToday = isSameDay(health.selectedDate, DateTime.now());
+    final header = [
+      LeafHeader(
+        leafOnLeft: true,
+        child: Column(
+          children: [
+            HeaderBar(
+              eyebrow: DateFormat(
+                'EEEE, d MMMM',
+                'id',
+              ).format(health.selectedDate),
+              title: isToday ? 'Catat hari ini' : 'Catat harian',
+              actions: [
+                HeaderButton(
+                  icon: Icons.calendar_month_rounded,
+                  tooltip: 'Pilih tanggal',
+                  onPressed: () => _pickDate(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _WeekStrip(selected: health.selectedDate),
+          ],
+        ),
+      ),
+    ];
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Catat Harian')),
-      body: Column(
-        children: [
-          _DateBar(date: health.selectedDate, isToday: health.isTodaySelected),
-          Expanded(
-            child: switch (health.selectedState) {
-              LoadState.error when log == null => ErrorView(
-                message: health.errorMessage ?? 'Terjadi kesalahan.',
-                onRetry: () => health.selectDate(health.selectedDate),
-              ),
-              _ when log == null => const LoadingView(),
-              _ => ListView(
-                // Key per tanggal: isian form ikut berganti saat tanggal berubah.
-                key: ValueKey(apiDate(log.date)),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    final padding = bodyPadding(context);
+    return AppPage(
+      headerStatusBar: true,
+      body: switch (health.selectedState) {
+        LoadState.error when log == null => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            ...header,
+            ErrorView(
+              message: health.errorMessage ?? 'Terjadi kesalahan.',
+              onRetry: () => health.selectDate(health.selectedDate),
+            ),
+          ],
+        ),
+        _ when log == null => ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            ...header,
+            const SizedBox(height: 160, child: LoadingView()),
+          ],
+        ),
+        _ => ListView(
+          // Key per tanggal: isian form ikut berganti saat tanggal berubah.
+          key: ValueKey(apiDate(log.date)),
+          padding: EdgeInsets.only(bottom: padding.bottom),
+          children: [
+            ...header,
+            Padding(
+              padding: padding.copyWith(bottom: 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _StepsCard(log: log),
-                  const SizedBox(height: 12),
                   _WaterCard(log: log),
+                  const SizedBox(height: 12),
+                  _StepsCard(log: log),
                   const SizedBox(height: 12),
                   _SleepCard(log: log),
                   const SizedBox(height: 12),
-                  _WeightCard(log: log),
-                  const SizedBox(height: 12),
                   _MoodCard(log: log),
+                  const SizedBox(height: 12),
+                  _WeightCard(log: log),
                   if (log.isSaved) ...[
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     _DeleteLogButton(log: log),
                   ],
                 ],
               ),
-            },
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      },
     );
   }
 }
@@ -65,49 +121,112 @@ void _reportFailure(BuildContext context, bool ok) {
   showMessage(context, health.errorMessage ?? 'Gagal menyimpan. Coba lagi.');
 }
 
-class _DateBar extends StatelessWidget {
-  const _DateBar({required this.date, required this.isToday});
+/// Pita 7 hari di header hijau: ketuk tanggal untuk pindah catatan.
+/// Tanggal terpilih berlatar lime.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.selected});
 
-  final DateTime date;
-  final bool isToday;
+  final DateTime selected;
+
+  static const _names = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
   @override
   Widget build(BuildContext context) {
     final health = context.read<HealthProvider>();
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Hari sebelumnya',
-            onPressed: () =>
-                health.selectDate(date.subtract(const Duration(days: 1))),
-            icon: const Icon(Icons.chevron_left_rounded),
-          ),
+    final p = AppPalette.of(context);
+    final today = dateOnly(DateTime.now());
+    // Jendela 7 hari: tanggal terpilih di tengah, tidak melewati hari ini.
+    var end = dateOnly(selected).add(const Duration(days: 3));
+    if (end.isAfter(today)) end = today;
+    final days = [for (var i = 6; i >= 0; i--) end.subtract(Duration(days: i))];
+
+    return Row(
+      children: [
+        for (final day in days) ...[
+          if (day != days.first) const SizedBox(width: 6),
           Expanded(
-            child: TextButton.icon(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: date,
-                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
-                  lastDate: DateTime.now(),
-                  helpText: 'Pilih tanggal catatan',
+            child: Builder(
+              builder: (context) {
+                final isSelected = isSameDay(day, selected);
+                final shape = RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(16),
                 );
-                if (picked != null) await health.selectDate(picked);
+                return Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: DateFormat('EEEE, d MMMM', 'id').format(day),
+                  excludeSemantics: true,
+                  child: Material(
+                    color: isSelected
+                        ? p.lime
+                        : Colors.white.withValues(alpha: 0.1),
+                    shape: shape,
+                    child: InkWell(
+                      onTap: () => health.selectDate(day),
+                      customBorder: shape,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _names[day.weekday - 1],
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: isSelected
+                                    ? p.onLime
+                                    : const Color(0xFFE7F0EA),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${day.day}',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                color: isSelected ? p.onLime : p.onHeader,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
               },
-              icon: const Icon(Icons.calendar_month_rounded),
-              label: Text(dayLabel(date), style: theme.textTheme.titleMedium),
             ),
           ),
-          IconButton(
-            tooltip: 'Hari berikutnya',
-            onPressed: isToday
-                ? null
-                : () => health.selectDate(date.add(const Duration(days: 1))),
-            icon: const Icon(Icons.chevron_right_rounded),
-          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Angka besar + satuan/target kecil, mis. "1.250 / 2.000 ml".
+class _BigValue extends StatelessWidget {
+  const _BigValue(this.value, [this.suffix, this.color]);
+
+  final String value;
+  final String? suffix;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text.rich(
+      TextSpan(
+        text: value,
+        style: theme.textTheme.displaySmall?.copyWith(
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+        children: [
+          if (suffix != null)
+            TextSpan(
+              text: suffix,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: color ?? AppPalette.of(context).label2,
+                letterSpacing: 0,
+              ),
+            ),
         ],
       ),
     );
@@ -144,6 +263,7 @@ class _StepsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final health = context.watch<HealthProvider>();
     final theme = Theme.of(context);
+    final p = AppPalette.of(context);
     final goal = health.goals.steps;
 
     final String sensorText = switch (health.sensorStatus) {
@@ -161,6 +281,7 @@ class _StepsCard extends StatelessWidget {
     return SectionCard(
       title: 'Langkah',
       icon: Icons.directions_walk_rounded,
+      color: p.steps,
       trailing: TextButton(
         onPressed: health.isBusy ? null : () => _editManually(context),
         child: const Text('Isi manual'),
@@ -168,18 +289,29 @@ class _StepsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${thousands(log.steps)} / ${thousands(goal)}',
-            style: theme.textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 8),
-          _Progress(value: log.steps / goal),
-          const SizedBox(height: 8),
-          Text(
-            sensorText,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          _BigValue(thousands(log.steps), ' / ${thousands(goal)}'),
+          const SizedBox(height: 10),
+          SoftBar(value: log.steps / goal, color: p.steps),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              health.sensorStatus == SensorStatus.active &&
+                      health.isTodaySelected
+                  ? Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: p.green,
+                        shape: BoxShape.circle,
+                      ),
+                    )
+                  : Icon(Icons.info_outline_rounded, size: 16, color: p.label2),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(sensorText, style: theme.textTheme.bodySmall),
+              ),
+            ],
           ),
         ],
       ),
@@ -219,26 +351,55 @@ class _WaterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final health = context.watch<HealthProvider>();
     final theme = Theme.of(context);
+    final p = AppPalette.of(context);
     final goal = health.goals.waterMl;
+    final left = goal - log.waterMl;
+
+    // Kartu biru muda seperti mockup: fokus utama layar Catat.
+    final cardColor = p.isDark ? p.tint(p.water) : const Color(0xFFE8F4FD);
+    final strong = p.isDark ? p.waterText : const Color(0xFF0C4A6E);
 
     return SectionCard(
       title: 'Minum air',
       icon: Icons.water_drop_rounded,
+      color: p.water,
+      cardColor: cardColor,
+      borderColor: p.isDark ? p.separator : const Color(0xFFD3E9F8),
+      iconBackground: p.card,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '${thousands(log.waterMl)} / ${thousands(goal)} ml',
-            style: theme.textTheme.headlineSmall,
+          _BigValue(thousands(log.waterMl), ' / ${thousands(goal)} ml', strong),
+          const SizedBox(height: 12),
+          SoftBar(
+            value: log.waterMl / goal,
+            color: p.water,
+            height: 10,
+            trackColor: p.card,
           ),
           const SizedBox(height: 8),
-          _Progress(value: log.waterMl / goal),
-          const SizedBox(height: 12),
+          Text(
+            left > 0
+                ? 'Kurang ${thousands(left)} ml lagi'
+                : 'Target hari ini tercapai',
+            style: theme.textTheme.bodySmall?.copyWith(color: strong),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               for (final ml in const [150, 250, 500]) ...[
                 Expanded(
-                  child: FilledButton.tonal(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      // Tombol tengah (250 ml, paling sering) ditonjolkan.
+                      backgroundColor: ml == 250 ? p.waterText : p.card,
+                      foregroundColor: ml == 250
+                          ? (p.isDark ? const Color(0xFF082F49) : Colors.white)
+                          : p.waterText,
+                      minimumSize: const Size(0, 50),
+                      padding: EdgeInsets.zero,
+                      textStyle: theme.textTheme.titleSmall,
+                    ),
                     onPressed: health.isBusy ? null : () => _add(context, ml),
                     child: Text('+$ml ml'),
                   ),
@@ -248,29 +409,38 @@ class _WaterCard extends StatelessWidget {
             ],
           ),
           if (log.waterEntries.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              'Riwayat minum',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+            const SizedBox(height: 8),
             for (final entry in log.waterEntries.reversed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                minTileHeight: 48,
-                leading: const Icon(Icons.local_drink_outlined),
-                title: Text('${entry.amountMl} ml'),
-                subtitle: Text(DateFormat.Hm().format(entry.loggedAt)),
-                trailing: IconButton(
-                  tooltip:
-                      'Hapus ${entry.amountMl} ml pukul '
-                      '${DateFormat.Hm().format(entry.loggedAt)}',
-                  onPressed: health.isBusy
-                      ? null
-                      : () => _delete(context, entry),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                ),
+              Row(
+                children: [
+                  Icon(Icons.local_drink_rounded, size: 18, color: p.water),
+                  const SizedBox(width: 10),
+                  Text(
+                    DateFormat.Hm().format(entry.loggedAt),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: strong,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '${entry.amountMl} ml',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: strong,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        'Hapus ${entry.amountMl} ml pukul '
+                        '${DateFormat.Hm().format(entry.loggedAt)}',
+                    onPressed: health.isBusy
+                        ? null
+                        : () => _delete(context, entry),
+                    icon: Icon(Icons.close_rounded, size: 20, color: strong),
+                  ),
+                ],
               ),
           ],
         ],
@@ -327,50 +497,102 @@ class _SleepCardState extends State<_SleepCard> {
         ? minutesBetween(_bed!, _wake!)
         : widget.log.sleepMinutes;
 
+    final p = AppPalette.of(context);
     return SectionCard(
       title: 'Tidur',
       icon: Icons.bedtime_rounded,
+      color: p.sleep,
+      trailing: Text('Ideal 7–9 jam', style: theme.textTheme.bodySmall),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            minutes == null ? 'Belum dicatat' : sleepDuration(minutes),
-            style: theme.textTheme.headlineSmall,
-          ),
-          Text(
-            'Tidur ideal 7–9 jam. Dicatat pada tanggal bangun.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          minutes == null
+              ? Text('Belum dicatat', style: theme.textTheme.headlineSmall)
+              : _BigValue(sleepDuration(minutes)),
           const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pick(bed: true),
-                  icon: const Icon(Icons.nightlight_round),
-                  label: Text(_bed == null ? 'Jam tidur' : hhmm(_bed!)),
+                child: _TimeTile(
+                  icon: Icons.nightlight_round,
+                  label: 'Jam tidur',
+                  value: _bed == null ? null : hhmm(_bed!),
+                  onTap: () => _pick(bed: true),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pick(bed: false),
-                  icon: const Icon(Icons.wb_sunny_rounded),
-                  label: Text(_wake == null ? 'Jam bangun' : hhmm(_wake!)),
+                child: _TimeTile(
+                  icon: Icons.wb_sunny_rounded,
+                  label: 'Jam bangun',
+                  value: _wake == null ? null : hhmm(_wake!),
+                  onTap: () => _pick(bed: false),
                 ),
               ),
             ],
           ),
           if (_changed) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             FilledButton(
               onPressed: busy ? null : _save,
               child: const Text('Simpan tidur'),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Kotak jam yang bisa diketuk (isian netral ala iOS).
+class _TimeTile extends StatelessWidget {
+  const _TimeTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = AppPalette.of(context);
+    return Semantics(
+      button: true,
+      label: '$label: ${value ?? 'belum diatur'}',
+      excludeSemantics: true,
+      child: Material(
+        color: p.fill,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 20, color: p.sleep),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: theme.textTheme.bodySmall),
+                      Text(value ?? 'Atur', style: theme.textTheme.titleMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -410,19 +632,20 @@ class _WeightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final busy = context.watch<HealthProvider>().isBusy;
-    return SectionCard(
-      title: 'Berat badan',
-      icon: Icons.monitor_weight_rounded,
-      trailing: TextButton(
-        onPressed: busy ? null : () => _edit(context),
-        child: Text(log.weightKg == null ? 'Isi' : 'Ubah'),
-      ),
-      child: Text(
-        log.weightKg == null
-            ? 'Belum dicatat'
-            : '${_formatKg(log.weightKg!)} kg',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
+    return CardList(
+      children: [
+        ListRow(
+          leading: TintIcon(
+            icon: Icons.monitor_weight_rounded,
+            color: AppPalette.of(context).green,
+          ),
+          title: 'Berat badan',
+          value: log.weightKg == null
+              ? 'Isi'
+              : '${_formatKg(log.weightKg!)} kg',
+          onTap: busy ? null : () => _edit(context),
+        ),
+      ],
     );
   }
 }
@@ -439,14 +662,6 @@ class _MoodCard extends StatefulWidget {
 }
 
 class _MoodCardState extends State<_MoodCard> {
-  static const _moods = [
-    (Icons.sentiment_very_dissatisfied_rounded, 'Buruk'),
-    (Icons.sentiment_dissatisfied_rounded, 'Kurang'),
-    (Icons.sentiment_neutral_rounded, 'Biasa'),
-    (Icons.sentiment_satisfied_rounded, 'Baik'),
-    (Icons.sentiment_very_satisfied_rounded, 'Sangat baik'),
-  ];
-
   late int? _mood = widget.log.mood;
   late int? _energy = widget.log.energy;
   late final _note = TextEditingController(text: widget.log.note ?? '');
@@ -478,21 +693,26 @@ class _MoodCardState extends State<_MoodCard> {
     final theme = Theme.of(context);
     final busy = context.watch<HealthProvider>().isBusy;
 
+    final p = AppPalette.of(context);
     return SectionCard(
       title: 'Mood & energi',
       icon: Icons.mood_rounded,
+      color: p.mood,
+      trailing: _mood == null
+          ? null
+          : Text(moodLevels[_mood! - 1].$2, style: theme.textTheme.titleSmall),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Bagaimana perasaanmu?', style: theme.textTheme.labelLarge),
-          const SizedBox(height: 8),
+          Text('Bagaimana perasaanmu?', style: theme.textTheme.bodySmall),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (var i = 0; i < _moods.length; i++)
+              for (var i = 0; i < moodLevels.length; i++)
                 _MoodOption(
-                  icon: _moods[i].$1,
-                  label: _moods[i].$2,
+                  icon: moodLevels[i].$1,
+                  label: moodLevels[i].$2,
                   selected: _mood == i + 1,
                   onTap: () => setState(() => _mood = i + 1),
                 ),
@@ -501,7 +721,7 @@ class _MoodCardState extends State<_MoodCard> {
           const SizedBox(height: 16),
           Text(
             'Energi (1 = lemas, 5 = bersemangat)',
-            style: theme.textTheme.labelLarge,
+            style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
           SegmentedButton<int>(
@@ -558,51 +778,39 @@ class _MoodOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Mood $label',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          width: 60,
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: selected ? scheme.secondaryContainer : null,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? scheme.primary : scheme.outlineVariant,
-              width: selected ? 2 : 1,
+    final p = AppPalette.of(context);
+    return Tooltip(
+      message: 'Mood $label',
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: 'Mood $label',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            width: 54,
+            height: 54,
+            decoration: ShapeDecoration(
+              color: selected ? p.lime : p.fill,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: selected
+                    ? BorderSide(color: p.forest, width: 2)
+                    : BorderSide.none,
+              ),
             ),
-          ),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                size: 30,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ],
+            child: Icon(icon, size: 30, color: selected ? p.forest : p.label2),
           ),
         ),
       ),
     );
   }
 }
-
-// ---------------------------------------------------------------- Hapus
 
 class _DeleteLogButton extends StatelessWidget {
   const _DeleteLogButton({required this.log});
@@ -612,11 +820,8 @@ class _DeleteLogButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return OutlinedButton.icon(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: scheme.error,
-        side: BorderSide(color: scheme.error),
-      ),
+    return TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: scheme.error),
       onPressed: () async {
         final label = dayLabel(log.date);
         final ok = await confirmDestructive(
@@ -645,21 +850,6 @@ class _DeleteLogButton extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------- bantu
-
-class _Progress extends StatelessWidget {
-  const _Progress({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(8),
-    child: LinearProgressIndicator(
-      value: value.clamp(0, 1).toDouble(),
-      minHeight: 10,
-    ),
-  );
-}
 
 /// Dialog isian angka dengan validasi (langkah / berat badan).
 Future<String?> _askNumber(

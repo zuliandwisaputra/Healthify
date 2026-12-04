@@ -7,6 +7,7 @@ import '../../core/api_client.dart';
 import '../../models/emergency_card.dart';
 import '../../repositories/emergency_repo.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/surface.dart';
 
 /// Form buat/ubah Kartu Darurat (CRUD Create/Update, PRD FR-8.1).
 class EmergencyCardFormScreen extends StatefulWidget {
@@ -109,7 +110,7 @@ class _EmergencyCardFormScreenState extends State<EmergencyCardFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: pagePadding(context, hasAppBar: true),
           children: [
             Text('Golongan darah', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),

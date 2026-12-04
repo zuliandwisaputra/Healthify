@@ -3,14 +3,17 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/router.dart';
+import '../../app/theme.dart';
+import '../../core/date_utils.dart';
 import '../../models/app_user.dart';
-import '../../models/daily_goals.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../widgets/surface.dart';
 import '../../widgets/medical_disclaimer.dart';
+import '../../widgets/user_avatar.dart';
 
-/// S14 Profil & Pengaturan (versi Fase 1: tema, data lokal, logout).
-/// Ubah profil & target menyusul di Fase 2, Mode Puasa di Fase 6.
+/// S14 Profil & Pengaturan: identitas, tema, target harian, data lokal,
+/// logout. Mode Puasa menyusul di Fase 6.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -70,292 +73,319 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final p = AppPalette.of(context);
     final auth = context.watch<AuthProvider>();
     final settings = context.watch<SettingsProvider>();
     final user = auth.user;
+    final goals = settings.dailyGoals;
+    final error = theme.colorScheme.error;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+    final padding = bodyPadding(context);
+    return AppPage(
+      headerStatusBar: true,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: EdgeInsets.only(bottom: padding.bottom),
         children: [
-          if (user != null) _ProfileCard(user: user),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => context.goNamed(AppRoutes.profileEditName),
-            icon: const Icon(Icons.edit_rounded),
-            label: const Text('Ubah profil'),
+          LeafHeader(
+            child: user == null
+                ? const HeaderBar(title: 'Profil')
+                : _ProfileHeader(user: user),
           ),
-          const SizedBox(height: 24),
-          const _SectionTitle('Tampilan'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Tema', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment(
-                          value: ThemeMode.system,
-                          label: Text('Sistem'),
-                          icon: Icon(Icons.brightness_auto_rounded),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.light,
-                          label: Text('Terang'),
-                          icon: Icon(Icons.light_mode_rounded),
-                        ),
-                        ButtonSegment(
-                          value: ThemeMode.dark,
-                          label: Text('Gelap'),
-                          icon: Icon(Icons.dark_mode_rounded),
-                        ),
-                      ],
-                      selected: {settings.themeMode},
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        minimumSize: WidgetStatePropertyAll(Size(0, 48)),
-                      ),
-                      // SharedPreferences: tema langsung disimpan saat dipilih.
-                      onSelectionChanged: (s) => context
-                          .read<SettingsProvider>()
-                          .setThemeMode(s.first),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              const Expanded(child: _SectionTitle('Target harian')),
-              TextButton(
-                onPressed: () => context.goNamed(AppRoutes.goalsName),
-                child: const Text('Ubah'),
-              ),
-            ],
-          ),
-          _GoalsCard(goals: settings.dailyGoals),
-          const SizedBox(height: 24),
-          const _SectionTitle('Lainnya'),
-          Card(
-            clipBehavior: Clip.antiAlias,
+          Padding(
+            padding: padding.copyWith(top: 0, bottom: 0),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ListTile(
-                  minTileHeight: 56,
-                  leading: Icon(
-                    Icons.emergency_rounded,
-                    color: theme.colorScheme.error,
-                  ),
-                  title: const Text('Kartu Darurat'),
-                  subtitle: const Text('Golongan darah, alergi, kontak'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.goNamed(AppRoutes.emergencyName),
-                ),
-                const Divider(height: 1),
-                ExpansionTile(
-                  leading: const Icon(Icons.storage_rounded),
-                  title: const Text('Data lokal di HP ini'),
-                  subtitle: Text(
-                    '${settings.storedKeys.length} item tersimpan',
-                  ),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final key in settings.storedKeys)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.key_rounded,
-                              size: 18,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(key, style: theme.textTheme.bodyMedium),
-                          ],
-                        ),
+                const SectionHeader('Tema'),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('Sistem'),
+                        icon: Icon(Icons.brightness_auto_rounded),
                       ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Terang'),
+                        icon: Icon(Icons.light_mode_rounded),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Gelap'),
+                        icon: Icon(Icons.dark_mode_rounded),
+                      ),
+                    ],
+                    selected: {settings.themeMode},
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll(Size(0, 48)),
+                    ),
+                    // SharedPreferences: tema langsung disimpan saat dipilih.
+                    onSelectionChanged: (s) =>
+                        context.read<SettingsProvider>().setThemeMode(s.first),
+                  ),
+                ),
+                SectionHeader(
+                  'Target harian',
+                  trailing: TextButton(
+                    onPressed: () => context.goNamed(AppRoutes.goalsName),
+                    child: const Text('Ubah'),
+                  ),
+                ),
+                CardList(
+                  children: [
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.directions_walk_rounded,
+                        color: p.steps,
+                      ),
+                      title: 'Langkah',
+                      value: thousands(goals.steps),
+                    ),
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.water_drop_rounded,
+                        color: p.water,
+                      ),
+                      title: 'Minum air',
+                      value: '${thousands(goals.waterMl)} ml',
+                    ),
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.bedtime_rounded,
+                        color: p.sleep,
+                      ),
+                      title: 'Tidur',
+                      value: sleepDuration(goals.sleepMinutes),
+                    ),
                   ],
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  minTileHeight: 56,
-                  leading: const Icon(Icons.wifi_tethering_rounded),
-                  title: const Text('Cek koneksi server'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => context.goNamed(AppRoutes.serverCheck),
+                const SectionHeader('Lainnya'),
+                CardList(
+                  children: [
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.emergency_rounded,
+                        color: p.med,
+                      ),
+                      title: 'Kartu Darurat',
+                      subtitle: 'Golongan darah, alergi, kontak',
+                      onTap: () => context.goNamed(AppRoutes.emergencyName),
+                    ),
+                    Theme(
+                      // ExpansionTile tanpa garis atas/bawah bawaan.
+                      data: theme.copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: const EdgeInsets.fromLTRB(14, 4, 12, 4),
+                        leading: TintIcon(
+                          icon: Icons.storage_rounded,
+                          color: p.label2,
+                        ),
+                        title: Text(
+                          'Data lokal di HP ini',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        subtitle: Text(
+                          '${settings.storedKeys.length} item tersimpan',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        iconColor: p.label2,
+                        collapsedIconColor: p.label2,
+                        childrenPadding: const EdgeInsets.fromLTRB(
+                          72,
+                          0,
+                          16,
+                          12,
+                        ),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final key in settings.storedKeys)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Text(
+                                key,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: p.label2,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.wifi_tethering_rounded,
+                        color: p.water,
+                      ),
+                      title: 'Cek koneksi server',
+                      onTap: () => context.goNamed(AppRoutes.serverCheck),
+                    ),
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.restart_alt_rounded,
+                        color: p.label2,
+                      ),
+                      title: 'Reset pengaturan',
+                      chevron: false,
+                      onTap: () => _confirmReset(context),
+                    ),
+                  ],
                 ),
-                const Divider(height: 1),
-                ListTile(
-                  minTileHeight: 56,
-                  leading: const Icon(Icons.restart_alt_rounded),
-                  title: const Text('Reset pengaturan'),
-                  onTap: () => _confirmReset(context),
+                const SizedBox(height: 20),
+                CardList(
+                  children: [
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.logout_rounded,
+                        color: error,
+                      ),
+                      title: 'Keluar',
+                      titleColor: error,
+                      chevron: false,
+                      trailing: auth.isBusy
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : null,
+                      onTap: auth.isBusy ? null : () => _confirmLogout(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: MedicalDisclaimer(),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: theme.colorScheme.error,
-              side: BorderSide(color: theme.colorScheme.error),
-            ),
-            onPressed: auth.isBusy ? null : () => _confirmLogout(context),
-            icon: auth.isBusy
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.logout_rounded),
-            label: const Text('Keluar'),
-          ),
-          const SizedBox(height: 24),
-          const MedicalDisclaimer(),
         ],
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(left: 4, bottom: 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
-class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.user});
+/// Identitas di header hijau: foto, nama, email, tiga angka ringkas, dan
+/// tombol ubah profil (lime).
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.user});
 
   final AppUser user;
+
+  int? get _age {
+    final b = user.birthDate;
+    if (b == null) return null;
+    final now = DateTime.now();
+    var age = now.year - b.year;
+    if (now.month < b.month || (now.month == b.month && now.day < b.day)) {
+      age--;
+    }
+    return age;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final localizations = MaterialLocalizations.of(context);
-    final details = [
-      if (user.gender != null) user.gender!.label,
-      if (user.heightCm != null) '${user.heightCm} cm',
-      if (user.initialWeightKg != null)
-        '${user.initialWeightKg!.toStringAsFixed(user.initialWeightKg! % 1 == 0 ? 0 : 1)} kg',
-      if (user.birthDate != null)
-        'Lahir ${localizations.formatMediumDate(user.birthDate!)}',
+    final p = AppPalette.of(context);
+    final weight = user.initialWeightKg;
+    final stats = [
+      ('Tinggi', user.heightCm == null ? '–' : '${user.heightCm}', 'cm'),
+      (
+        'Berat',
+        weight == null
+            ? '–'
+            : weight
+                  .toStringAsFixed(weight % 1 == 0 ? 0 : 1)
+                  .replaceAll('.', ','),
+        'kg',
+      ),
+      ('Usia', _age == null ? '–' : '$_age', 'th'),
     ];
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HeaderBar(
+          leading: UserAvatar(
+            name: user.name,
+            imageUrl: user.avatarUrl,
+            size: 60,
+          ),
+          eyebrow: [
+            user.email,
+            if (user.gender != null) user.gender!.label,
+          ].join(' · '),
+          title: user.name,
+        ),
+        const SizedBox(height: 18),
+        // Tiga angka ringkas dalam kotak transparan.
+        Row(
           children: [
-            CircleAvatar(
-              radius: 32,
-              backgroundColor: scheme.primaryContainer,
-              foregroundImage: user.avatarUrl == null
-                  ? null
-                  : NetworkImage(user.avatarUrl!),
-              child: Text(
-                user.name.isEmpty ? '?' : user.name[0].toUpperCase(),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: scheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(user.name, style: theme.textTheme.titleLarge),
-                  Text(
-                    user.email,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      details.join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+            for (var i = 0; i < stats.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  label: '${stats[i].$1} ${stats[i].$2} ${stats[i].$3}',
+                  excludeSemantics: true,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: ShapeDecoration(
+                      color: Colors.white.withValues(alpha: 0.1),
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                  ],
-                ],
+                    child: Column(
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            text: stats[i].$2,
+                            children: [
+                              if (stats[i].$2 != '–')
+                                TextSpan(
+                                  text: ' ${stats[i].$3}',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: p.onHeader2,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: p.onHeader,
+                          ),
+                        ),
+                        Text(
+                          stats[i].$1,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: p.onHeader2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
         ),
-      ),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: p.lime,
+            foregroundColor: p.onLime,
+            minimumSize: const Size.fromHeight(50),
+          ),
+          onPressed: () => context.goNamed(AppRoutes.profileEditName),
+          icon: const Icon(Icons.edit_rounded, size: 20),
+          label: const Text('Ubah profil'),
+        ),
+      ],
     );
   }
-}
-
-class _GoalsCard extends StatelessWidget {
-  const _GoalsCard({required this.goals});
-
-  final DailyGoals goals;
-
-  @override
-  Widget build(BuildContext context) {
-    final sleepH = goals.sleepMinutes ~/ 60;
-    final sleepM = goals.sleepMinutes % 60;
-    return Card(
-      child: Column(
-        children: [
-          _GoalRow(
-            icon: Icons.directions_walk_rounded,
-            label: 'Langkah',
-            value: '${goals.steps} langkah',
-          ),
-          _GoalRow(
-            icon: Icons.water_drop_rounded,
-            label: 'Minum air',
-            value: '${goals.waterMl} ml',
-          ),
-          _GoalRow(
-            icon: Icons.bedtime_rounded,
-            label: 'Tidur',
-            value: sleepM == 0 ? '$sleepH jam' : '$sleepH jam $sleepM menit',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GoalRow extends StatelessWidget {
-  const _GoalRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    minTileHeight: 56,
-    leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-    title: Text(label),
-    trailing: Text(value, style: Theme.of(context).textTheme.titleMedium),
-  );
 }

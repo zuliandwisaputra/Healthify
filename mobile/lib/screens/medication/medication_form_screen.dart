@@ -6,6 +6,7 @@ import '../../core/date_utils.dart';
 import '../../models/medication.dart';
 import '../../providers/medication_provider.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/surface.dart';
 import 'medication_screen.dart' show dayNames;
 
 /// S11 Form Obat: tambah atau ubah obat (nama, dosis, jam minum, hari aktif).
@@ -142,7 +143,7 @@ class _MedicationFormScreenState extends State<MedicationFormScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          padding: pagePadding(context, hasAppBar: true),
           children: [
             TextFormField(
               controller: _name,

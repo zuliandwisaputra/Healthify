@@ -7,6 +7,7 @@ import 'package:healthify/models/emergency_card.dart';
 import 'package:healthify/models/medication.dart';
 import 'package:healthify/models/server_status.dart';
 import 'package:healthify/repositories/system_repo.dart';
+import 'package:healthify/screens/shell/home_shell.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../helpers/fakes.dart';
@@ -105,7 +106,7 @@ Future<void> _scrollTo(
 /// Buka tab di bottom navigation (teks yang sama bisa muncul di halaman).
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+    find.descendant(of: find.byType(AppTabBar), matching: find.text(label)),
   );
   await tester.pumpAndSettle();
 }
@@ -136,9 +137,10 @@ void main() {
       // 12,5 + 10 + 20 + 15 + 0 (obat belum diminum) = 57,5 → 58
       expect(find.text('58'), findsOneWidget);
       expect(find.text('Cukup'), findsOneWidget);
-      expect(find.text('4.000\n/ 8.000'), findsOneWidget);
-      await _scrollTo(tester, find.text('Amlodipine · 5 mg'));
-      expect(find.text('Amlodipine · 5 mg'), findsOneWidget);
+      expect(find.text('4.000'), findsOneWidget);
+      expect(find.text('dari 8.000'), findsOneWidget);
+      await _scrollTo(tester, find.text('Amlodipine 5 mg'));
+      expect(find.text('Amlodipine 5 mg'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Diminum'));
       await tester.pumpAndSettle();
@@ -207,7 +209,7 @@ void main() {
       await _openTab(tester, 'Catat');
 
       await _scrollTo(tester, find.text('Bagaimana perasaanmu?'));
-      await tester.tap(find.text('Baik'));
+      await tester.tap(find.byTooltip('Mood Baik'));
       await tester.pumpAndSettle();
       await _scrollTo(tester, find.text('Simpan mood'));
       await tester.tap(find.text('Simpan mood'));

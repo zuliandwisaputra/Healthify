@@ -20,7 +20,7 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 ## Keputusan yang sudah diambil (2 Des 2026)
 - **Laravel 13** (bukan 12 seperti tertulis di PRD) — butuh PHP ≥ 8.3.
 - **Flutter minimal 3.47.2 / Dart 3.13** (versi di laptop pemilik). `pubspec.yaml` memakai `sdk: ^3.13.0`; jangan pakai paket yang butuh Flutter > 3.47.
-- **Desain** mengikuti `design-system/healthify/MASTER.md`, termasuk bagian "Penyesuaian Healthify" (gaya Accessible & Ethical, Atkinson Hyperlegible, primary `#0E7490`).
+- **Desain** mengikuti `design-system/healthify/MASTER.md`, termasuk bagian "Penyesuaian Healthify" (gaya **"Daun" / Opsi E**: hijau hutan `#1F5C46`, krem `#F7F5EE`, aksen lime `#D9F99D`, font Plus Jakarta Sans). Detail di bagian "Keputusan desain" di bawah.
 - **minSdk 24** (bukan 23 seperti PRD): Flutter 3.47 tidak lagi mendukung API 23.
 - **Zona waktu server** `APP_TIMEZONE=Asia/Jakarta` (jadwal obat/air memakai jam lokal).
 - **Laravel Boost** terpasang (dev) di `backend/`: `backend/CLAUDE.md` + skill `laravel-best-practices`, `testing-best-practices`. Jika aturan Boost bertentangan dengan dokumen ini, **dokumen ini yang menang**, khususnya:
@@ -47,7 +47,16 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - **Kartu Darurat** tidak punya ChangeNotifier sendiri (PRD hanya 6): layar memakai `EmergencyRepository` lewat `Provider<EmergencyRepository>`; cache offline di `emergency_card_cache`.
 - ChangeNotifier terpasang: Auth, Settings, Health (ProxyProvider3), Medication. Sisa: Circle (Fase 3), Notification (Fase 4).
 - Data demo: `php artisan healthify:demo-data email@akun.com` (7 hari) atau `php artisan db:seed` (akun demo@healthify.test).
-- Tes widget aplikasi penuh: tab lain tetap hidup di latar (StatefulShellRoute) → scroll pakai `Scrollable` yang `hitTestable()`, dan buka tab lewat `NavigationBar` (lihat helper di `test/app/phase2_screens_test.dart`).
+- Tes widget aplikasi penuh: tab lain tetap hidup di latar (StatefulShellRoute) → scroll pakai `Scrollable` yang `hitTestable()`, dan buka tab lewat `AppTabBar` (lihat helper `_openTab` di `test/app/phase2_screens_test.dart`).
+
+### Keputusan desain "Daun" (4 Des 2026)
+- Pemilik memilih **Opsi E "Daun"** untuk seluruh aplikasi (menggantikan desain cyan + Atkinson Hyperlegible dan percobaan "Kaca iOS" yang tidak jadi dipakai).
+- Font **Plus Jakarta Sans** (OFL) dibundel di `mobile/assets/fonts` (statis 400–800, subset Latin). Tema memakai `textTheme.apply(fontFamily: ...)` agar judul AppBar/dialog ikut font ini.
+- Warna & token ada di `AppPalette` (`lib/app/theme.dart`, `AppPalette.of(context)`); jangan menulis warna hex langsung di layar kecuali dekorasi khusus (Login, kartu Minum air).
+- Komponen dasar di `lib/widgets/surface.dart`: `AppPage`, `LeafHeader`, `HeaderBar`, `HeaderButton`, `OverlapUp`, `AppCard`, `CardList`/`ListRow`, `TintIcon`, `SoftBar`, `SectionHeader`, `pagePadding`/`bodyPadding`. Tab bar: `AppTabBar` di `lib/screens/shell/home_shell.dart`.
+- Layar tab (Beranda, Catat, Circle, Obat, Profil) memakai `LeafHeader` + `AppPage(headerStatusBar: true)`; sub-layar memakai `Scaffold` + `AppBar` biasa dengan `pagePadding(context, hasAppBar: true)` (tab bar melayang menutupi isi tanpa padding ini).
+- **Logo = tiga lingkaran "bloom"** (`BloomPainter` di `lib/widgets/brand_mark.dart`), **bukan hati** (pemilik: terlalu terasa aplikasi medis).
+- Kontras warna dikunci `test/app/theme_test.dart`; target sentuh & kontras layar diuji `meetsGuideline` di `test/app/phase2_screens_test.dart`.
 
 ## Aturan kerja
 1. Kerjakan **per fase** sesuai PRD bagian 10, jangan lompat. Di awal setiap fase tulis rencana singkat (file yang dibuat/diubah), lalu tunggu pemilik bilang **"lanjut"**.

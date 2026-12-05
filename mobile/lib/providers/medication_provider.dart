@@ -4,17 +4,31 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
 import '../core/load_state.dart';
+import '../core/realtime_service.dart';
 import '../models/medication.dart';
 import '../repositories/medication_repo.dart';
 import 'auth_provider.dart';
 
 /// Provider (ChangeNotifier) #4 — daftar obat, dosis hari ini, dan tandai
-/// diminum/dilewati. Status pendamping realtime menyusul di Fase 5.
+/// diminum/dilewati.
+///
+/// WebSocket: mendengarkan channel `caregiver.{id saya}` agar status dosis
+/// ikut berubah saat scheduler menandai "terlewat" atau saat dosis ditandai
+/// dari HP lain; setelah koneksi pulih, dosis hari ini diambil ulang.
 class MedicationProvider extends ChangeNotifier {
-  MedicationProvider({required this._repository, this._clock = DateTime.now});
+  MedicationProvider({
+    required this._repository,
+    this._clock = DateTime.now,
+    this._realtime = const OfflineRealtimeService(),
+  }) {
+    _reconnected = _realtime.onReconnected.listen((_) => _reloadDoses());
+  }
 
   final MedicationRepository _repository;
   final DateTime Function() _clock;
+  final RealtimeService _realtime;
+  late final StreamSubscription<void> _reconnected;
+  RealtimeListener? _ownChannel;
 
   List<Medication> _medications = const [];
   List<MedicationDose> _doses = const [];
@@ -53,12 +67,16 @@ class MedicationProvider extends ChangeNotifier {
     final userId = auth.isAuthenticated ? auth.user?.id : null;
     if (userId == _userId) return;
     _userId = userId;
+    _ownChannel?.cancel();
+    _ownChannel = null;
     if (userId == null) {
       _medications = const [];
       _doses = const [];
       _state = LoadState.idle;
       _notifyLater();
     } else {
+      // WebSocket: channel status dosis milik saya sendiri.
+      _ownChannel = _realtime.listen('caregiver.$userId', _onDoseEvent);
       scheduleMicrotask(load);
     }
   }
@@ -153,6 +171,35 @@ class MedicationProvider extends ChangeNotifier {
     }
   }
 
+  /// WebSocket: `MedicationStatusChanged` → ganti dosis yang sama.
+  void _onDoseEvent(RealtimeEvent event) {
+    if (event.name != 'MedicationStatusChanged') return;
+    try {
+      final dose = MedicationDose.fromJson(
+        event.data['dose'] as Map<String, dynamic>,
+      );
+      if (_doses.any((d) => d.id == dose.id)) {
+        _replaceDose(dose);
+        _notify();
+      } else if (_state == LoadState.ready) {
+        unawaited(_reloadDoses());
+      }
+    } on Object catch (e) {
+      debugPrint('Realtime: status dosis tidak terbaca: $e');
+    }
+  }
+
+  /// Ambil ulang dosis hari ini diam-diam (koneksi WebSocket pulih).
+  Future<void> _reloadDoses() async {
+    if (_userId == null || _state != LoadState.ready) return;
+    try {
+      _doses = await _repository.fetchTodayDoses();
+      _notify();
+    } on ApiException {
+      // Diabaikan; data lama tetap tampil.
+    }
+  }
+
   void _replaceDose(MedicationDose dose) {
     _doses = [
       for (final d in _doses)
@@ -169,6 +216,8 @@ class MedicationProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _ownChannel?.cancel();
+    unawaited(_reconnected.cancel());
     super.dispose();
   }
 }

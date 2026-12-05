@@ -10,6 +10,7 @@ import '../../models/challenge.dart';
 import '../../models/circle.dart';
 import '../../providers/circle_provider.dart';
 import '../../widgets/circle_visuals.dart';
+import '../../widgets/live_widgets.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/user_avatar.dart';
@@ -357,7 +358,8 @@ class _CircleBody extends StatelessWidget {
           ChallengeCard(challenge: featured)
         else
           _NoChallenge(circleId: circleId),
-        const SectionHeader('Aktivitas'),
+        // WebSocket: feed bertambah sendiri saat anggota lain beraktivitas.
+        SectionHeader('Aktivitas', trailing: LiveBadge(live: circles.isLive)),
         if (feed.isEmpty)
           AppCard(
             child: Text(
@@ -367,7 +369,18 @@ class _CircleBody extends StatelessWidget {
             ),
           )
         else
-          CardList(children: [for (final a in feed) _ActivityRow(activity: a)]),
+          CardList(
+            children: [
+              for (final a in feed)
+                LiveHighlight(
+                  key: ValueKey(a.id),
+                  // Item yang datang lewat WebSocket disorot & masuk perlahan.
+                  trigger: circles.arrivedLive(a.id) ? a.id : null,
+                  enter: true,
+                  child: _ActivityRow(activity: a),
+                ),
+            ],
+          ),
         if (circles.hasMoreFeed(circleId)) ...[
           const SizedBox(height: 8),
           TextButton(

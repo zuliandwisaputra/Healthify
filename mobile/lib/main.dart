@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,6 +15,7 @@ import 'core/constants.dart';
 import 'core/fcm_service.dart';
 import 'core/permission_service.dart';
 import 'core/prefs_service.dart';
+import 'core/realtime_service.dart';
 import 'core/step_counter.dart';
 import 'providers/auth_provider.dart';
 import 'providers/circle_provider.dart';
@@ -27,6 +30,7 @@ import 'repositories/emergency_repo.dart';
 import 'repositories/health_repo.dart';
 import 'repositories/medication_repo.dart';
 import 'repositories/notification_repo.dart';
+import 'repositories/realtime_repo.dart';
 import 'repositories/settings_repo.dart';
 import 'repositories/system_repo.dart';
 
@@ -49,6 +53,16 @@ Future<void> main() async {
     // Mis. HP/emulator tanpa Google Play: aplikasi tetap jalan tanpa push.
     debugPrint('FCM tidak aktif: $e');
   }
+  // WebSocket: satu koneksi Laravel Reverb per login; host = alamat API,
+  // kunci publik & port diambil dari GET /api/realtime/config.
+  final realtime = PusherRealtimeService(
+    apiBaseUrl: api.baseUrl,
+    loadConfig: RealtimeRepository(api).fetchConfig,
+  );
+  // Colek sudah tampil sebagai toast realtime → banner FCM tidak dobel.
+  // Jika WebSocket putus, banner FCM tetap muncul.
+  push.hideForeground = (message) =>
+      message.type == 'nudge' && realtime.status == RealtimeStatus.connected;
 
   runApp(
     HealthifyApp(
@@ -63,6 +77,7 @@ Future<void> main() async {
       challengeRepository: ChallengeRepository(api),
       notificationRepository: NotificationRepository(api),
       pushService: push,
+      realtimeService: realtime,
     ),
   );
 }
@@ -81,6 +96,7 @@ class HealthifyApp extends StatefulWidget {
     required this.challengeRepository,
     required this.notificationRepository,
     required this.pushService,
+    this.realtimeService = const OfflineRealtimeService(),
     this.permissionService = const PermissionService(),
     this.stepCounter = const StepCounter(),
     this.splashMinDuration = const Duration(milliseconds: 800),
@@ -97,6 +113,7 @@ class HealthifyApp extends StatefulWidget {
   final ChallengeRepository challengeRepository;
   final NotificationRepository notificationRepository;
   final PushService pushService;
+  final RealtimeService realtimeService;
   final PermissionService permissionService;
   final StepCounter stepCounter;
   final Duration splashMinDuration;
@@ -121,21 +138,43 @@ class _HealthifyAppState extends State<HealthifyApp> {
   late final AppLifecycleListener _lifecycle;
   HealthProvider? _health;
   NotificationProvider? _notifications;
+  String? _realtimeToken;
 
   @override
   void initState() {
     super.initState();
     _auth.init(); // Splash: cek token di SharedPreferences.
+    _auth.addListener(_syncRealtime);
     _lifecycle = AppLifecycleListener(
       // Aplikasi ke latar belakang → kirim langkah sensor yang tertunda.
       onPause: () => _health?.flushSteps(),
-      // Kembali dibuka → perbarui badge notifikasi yang masuk selama di latar.
-      onResume: () => _notifications?.refresh(),
+      onResume: () {
+        // Kembali dibuka → perbarui badge notifikasi yang masuk selama di
+        // latar, dan sambungkan lagi WebSocket jika sempat terputus.
+        _notifications?.refresh();
+        widget.realtimeService.resume();
+      },
+    );
+  }
+
+  /// WebSocket: buka koneksi saat login, tutup saat logout.
+  void _syncRealtime() {
+    final token = _auth.isAuthenticated ? widget.prefs.authToken : null;
+    // AuthProvider memberi tahu berkali-kali (mis. profil diperbarui);
+    // koneksi hanya diubah saat token login benar-benar berganti.
+    if (token == _realtimeToken) return;
+    _realtimeToken = token;
+    unawaited(
+      token == null
+          ? widget.realtimeService.disconnect()
+          : widget.realtimeService.connect(token),
     );
   }
 
   @override
   void dispose() {
+    _auth.removeListener(_syncRealtime);
+    unawaited(widget.realtimeService.disconnect());
     _lifecycle.dispose();
     _router.dispose();
     _auth.dispose();
@@ -165,8 +204,10 @@ class _HealthifyAppState extends State<HealthifyApp> {
 
         // #4 MedicationProvider: obat & dosis hari ini.
         ChangeNotifierProxyProvider<AuthProvider, MedicationProvider>(
-          create: (_) =>
-              MedicationProvider(repository: widget.medicationRepository),
+          create: (_) => MedicationProvider(
+            repository: widget.medicationRepository,
+            realtime: widget.realtimeService,
+          ),
           update: (_, auth, meds) => meds!..updateAuth(auth),
         ),
 
@@ -175,6 +216,7 @@ class _HealthifyAppState extends State<HealthifyApp> {
           create: (_) => CircleProvider(
             circleRepository: widget.circleRepository,
             challengeRepository: widget.challengeRepository,
+            realtime: widget.realtimeService,
           ),
           update: (_, auth, circles) => circles!..updateAuth(auth),
         ),

@@ -372,3 +372,34 @@ class FeedPage {
   /// Untuk memuat aktivitas yang lebih lama; null = sudah habis.
   final int? nextBeforeId;
 }
+
+/// Colek yang masuk lewat WebSocket (event `NudgeSent`) saat aplikasi
+/// terbuka; ditampilkan sebagai toast di layar mana pun (PRD FR-4.4).
+class NudgeAlert {
+  const NudgeAlert({
+    required this.circleId,
+    required this.circleName,
+    required this.fromUserId,
+    required this.fromName,
+    this.message,
+  });
+
+  factory NudgeAlert.fromJson(Map<String, dynamic> json) {
+    final from = json['from'] as Map<String, dynamic>;
+    return NudgeAlert(
+      circleId: json['circle_id'] as int,
+      circleName: json['circle_name'] as String? ?? '',
+      fromUserId: from['id'] as int,
+      fromName: from['name'] as String,
+      message: json['message'] as String?,
+    );
+  }
+
+  final int circleId;
+  final String circleName;
+  final int fromUserId;
+  final String fromName;
+
+  /// Pesan singkat dari pengirim (boleh kosong).
+  final String? message;
+}

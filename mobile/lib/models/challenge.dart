@@ -225,5 +225,12 @@ class PatientToday {
   final String? avatarUrl;
   final List<MedicationDose> doses;
 
+  PatientToday copyWith({List<MedicationDose>? doses}) => PatientToday(
+    patientId: patientId,
+    name: name,
+    avatarUrl: avatarUrl,
+    doses: doses ?? this.doses,
+  );
+
   int get taken => doses.where((d) => d.status == DoseStatus.taken).length;
 }

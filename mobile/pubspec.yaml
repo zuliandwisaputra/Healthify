@@ -43,6 +43,9 @@ dependencies:
   # Menampilkan notifikasi saat aplikasi sedang terbuka (foreground).
   # Tetap di 22.x: versi 23 butuh compileSdk 37 (batas AGP Flutter 3.47 = 36).
   flutter_local_notifications: ^22.3.3
+  # WebSocket (Fase 5): klien protokol Pusher (murni Dart) untuk Laravel Reverb
+  # — channel privat untuk feed circle, leaderboard, dan status obat realtime.
+  dart_pusher_channels: ^1.3.1
 
 dev_dependencies:
   flutter_test:

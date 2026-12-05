@@ -8,6 +8,7 @@ import '../../models/challenge.dart';
 import '../../models/medication.dart';
 import '../../providers/circle_provider.dart';
 import '../../widgets/dose_status_chip.dart';
+import '../../widgets/live_widgets.dart';
 import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/surface.dart';
@@ -25,14 +26,25 @@ class CaregiverScreen extends StatefulWidget {
 }
 
 class _CaregiverScreenState extends State<CaregiverScreen> {
+  late final CircleProvider _circles;
+
   @override
   void initState() {
     super.initState();
-    final circles = context.read<CircleProvider>();
+    _circles = context.read<CircleProvider>();
+    // WebSocket: dengarkan channel caregiver.{id} selama layar terbuka.
+    _circles.watchPatient(widget.patientId);
     // CRUD Read: GET /api/caregiver/patients/{id}/today
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => circles.loadPatient(widget.patientId),
+      (_) => _circles.loadPatient(widget.patientId),
     );
+  }
+
+  @override
+  void dispose() {
+    // WebSocket: layar ditutup → channel ditinggalkan (unsubscribe).
+    _circles.unwatchPatient(widget.patientId);
+    super.dispose();
   }
 
   @override
@@ -56,7 +68,10 @@ class _CaregiverScreenState extends State<CaregiverScreen> {
                 padding: pagePadding(context, hasAppBar: true),
                 children: [
                   _Summary(data: data),
-                  const SectionHeader('Jadwal hari ini'),
+                  SectionHeader(
+                    'Jadwal hari ini',
+                    trailing: LiveBadge(live: circles.isLive),
+                  ),
                   if (data.doses.isEmpty)
                     AppCard(
                       child: Text(
@@ -68,12 +83,23 @@ class _CaregiverScreenState extends State<CaregiverScreen> {
                     CardList(
                       indent: 16,
                       children: [
-                        for (final dose in data.doses) _DoseRow(dose: dose),
+                        for (final dose in data.doses)
+                          LiveHighlight(
+                            key: ValueKey(dose.id),
+                            // Status berubah lewat WebSocket → baris disorot.
+                            trigger: circles.doseChangedLive(dose.id)
+                                ? dose.status
+                                : null,
+                            child: _DoseRow(dose: dose),
+                          ),
                       ],
                     ),
                   const SizedBox(height: 12),
                   Text(
-                    'Tarik ke bawah untuk memperbarui status.',
+                    circles.isLive
+                        ? 'Status berubah langsung saat ${data.name} menandai '
+                              'obat atau saat dosis terlewat.'
+                        : 'Tarik ke bawah untuk memperbarui status.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -173,7 +199,16 @@ class _DoseRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          DoseStatusChip(status: dose.status),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 250),
+            switchInCurve: Curves.easeOutCubic,
+            child: DoseStatusChip(
+              key: ValueKey(dose.status),
+              status: dose.status,
+            ),
+          ),
         ],
       ),
     );

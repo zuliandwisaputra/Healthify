@@ -10,6 +10,7 @@ import '../../core/load_state.dart';
 import '../../models/challenge.dart';
 import '../../providers/circle_provider.dart';
 import '../../widgets/circle_visuals.dart';
+import '../../widgets/live_widgets.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/user_avatar.dart';
@@ -26,14 +27,25 @@ class ChallengeScreen extends StatefulWidget {
 }
 
 class _ChallengeScreenState extends State<ChallengeScreen> {
+  late final CircleProvider _circles;
+
   @override
   void initState() {
     super.initState();
-    final circles = context.read<CircleProvider>();
+    _circles = context.read<CircleProvider>();
+    // WebSocket: dengarkan channel challenge.{id} selama layar terbuka.
+    _circles.watchChallenge(widget.challengeId);
     // CRUD Read: leaderboard terbaru setiap layar dibuka.
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => circles.loadLeaderboard(widget.challengeId),
+      (_) => _circles.loadLeaderboard(widget.challengeId),
     );
+  }
+
+  @override
+  void dispose() {
+    // WebSocket: layar ditutup → channel ditinggalkan (unsubscribe).
+    _circles.unwatchChallenge(widget.challengeId);
+    super.dispose();
   }
 
   Future<void> _delete(Challenge c) async {
@@ -139,13 +151,21 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                             label: const Text('Ikut tantangan'),
                           ),
                   ],
-                  const SectionHeader('Peringkat'),
-                  _Leaderboard(challenge: challenge, board: board),
+                  SectionHeader(
+                    'Peringkat',
+                    trailing: LiveBadge(live: circles.isLive),
+                  ),
+                  _Leaderboard(
+                    challenge: challenge,
+                    board: board,
+                    changed: circles.leaderboardChanges(widget.challengeId),
+                    revision: circles.leaderboardRevision(widget.challengeId),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Progres dihitung dari ${challenge.metric == ChallengeMetric.steps ? 'langkah' : 'air minum'} '
-                    'yang dicatat setiap hari selama tantangan. Tarik ke '
-                    'bawah untuk memperbarui.',
+                    'yang dicatat setiap hari selama tantangan. '
+                    '${circles.isLive ? 'Peringkat berubah langsung saat peserta mencatat.' : 'Tarik ke bawah untuk memperbarui.'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -340,10 +360,19 @@ class _MyProgress extends StatelessWidget {
 }
 
 class _Leaderboard extends StatelessWidget {
-  const _Leaderboard({required this.challenge, required this.board});
+  const _Leaderboard({
+    required this.challenge,
+    required this.board,
+    required this.changed,
+    required this.revision,
+  });
 
   final Challenge challenge;
   final Loadable<Leaderboard> board;
+
+  /// Peserta yang baru berubah lewat WebSocket & nomor pembaruannya.
+  final Set<int> changed;
+  final int revision;
 
   @override
   Widget build(BuildContext context) {
@@ -361,7 +390,13 @@ class _Leaderboard extends StatelessWidget {
     return CardList(
       indent: 16,
       children: [
-        for (final e in entries) _RankRow(challenge: challenge, entry: e),
+        for (final e in entries)
+          LiveHighlight(
+            // Kunci per peserta agar sorotan ikut baris saat urutan berubah.
+            key: ValueKey(e.userId),
+            trigger: changed.contains(e.userId) ? revision : null,
+            child: _RankRow(challenge: challenge, entry: e),
+          ),
       ],
     );
   }

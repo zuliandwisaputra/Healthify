@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../app/router.dart';
 import '../../app/theme.dart';
+import '../../models/circle.dart';
+import '../../providers/circle_provider.dart';
 import '../../providers/notification_provider.dart';
 
 /// Satu tab di [AppTabBar].
@@ -53,25 +59,94 @@ class HomeShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFirstTab = navigationShell.currentIndex == 0;
     return _OpenTappedNotification(
-      child: PopScope(
-        // Tombol kembali Android di tab selain Beranda → pindah ke Beranda dulu.
-        canPop: isFirstTab,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _onSelect(0);
-        },
-        child: Scaffold(
-          // Isi tab mengalir di belakang tab bar yang melayang.
-          extendBody: true,
-          body: navigationShell,
-          bottomNavigationBar: AppTabBar(
-            tabs: tabs,
-            currentIndex: navigationShell.currentIndex,
-            onSelect: _onSelect,
+      child: _NudgeToasts(
+        child: PopScope(
+          // Tombol kembali Android di tab selain Beranda → pindah ke Beranda dulu.
+          canPop: isFirstTab,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _onSelect(0);
+          },
+          child: Scaffold(
+            // Isi tab mengalir di belakang tab bar yang melayang.
+            extendBody: true,
+            body: navigationShell,
+            bottomNavigationBar: AppTabBar(
+              tabs: tabs,
+              currentIndex: navigationShell.currentIndex,
+              onSelect: _onSelect,
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// WebSocket: colek dari anggota circle saat aplikasi terbuka → toast di
+/// layar mana pun (PRD FR-4.4). Selama WebSocket tersambung, banner FCM untuk
+/// colek tidak ditampilkan agar tidak dobel (lihat main.dart).
+class _NudgeToasts extends StatefulWidget {
+  const _NudgeToasts({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_NudgeToasts> createState() => _NudgeToastsState();
+}
+
+class _NudgeToastsState extends State<_NudgeToasts> {
+  CircleProvider? _circles;
+  StreamSubscription<NudgeAlert>? _subscription;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final circles = context.read<CircleProvider>();
+    if (circles == _circles) return;
+    unawaited(_subscription?.cancel());
+    _circles = circles;
+    _subscription = circles.nudgeAlerts.listen(_show);
+  }
+
+  void _show(NudgeAlert alert) {
+    if (!mounted) return;
+    unawaited(HapticFeedback.mediumImpact());
+    final note = alert.message?.trim();
+    final text = note == null || note.isEmpty
+        ? '${alert.fromName} mencolekmu. Ayo semangat!'
+        : '${alert.fromName} mencolekmu: "$note"';
+    final router = GoRouter.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.waving_hand_rounded, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text)),
+            ],
+          ),
+          action: SnackBarAction(
+            label: 'Lihat',
+            onPressed: () =>
+                router.go('${AppRoutes.circle}?select=${alert.circleId}'),
+          ),
+          // SnackBar beraksi bawaannya menetap; toast colek hilang sendiri.
+          persist: false,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Deep link FCM: notifikasi yang diketuk (latar/tertutup) dibuka di sini,

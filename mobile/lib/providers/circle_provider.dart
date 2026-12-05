@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
 import '../core/load_state.dart';
+import '../core/realtime_service.dart';
 import '../models/challenge.dart';
 import '../models/circle.dart';
+import '../models/medication.dart';
 import '../repositories/challenge_repo.dart';
 import '../repositories/circle_repo.dart';
 import 'auth_provider.dart';
@@ -14,17 +16,43 @@ import 'auth_provider.dart';
 /// data yang dibagikan, feed aktivitas, colek, pendamping, privasi berbagi,
 /// serta tantangan & leaderboard.
 ///
-/// Fase 3 memuat data saat layar dibuka dan lewat tarik-untuk-segarkan;
-/// pembaruan realtime (WebSocket) menyusul di Fase 5.
+/// Data dimuat lewat REST saat layar dibuka, lalu diperbarui realtime lewat
+/// WebSocket (Laravel Reverb, Fase 5):
+/// - `circle.{id}` (semua circle saya, sejak daftar dimuat): feed bertambah,
+///   anggota baru, dan colek untuk saya (toast di layar mana pun).
+/// - `challenge.{id}` (selama Leaderboard dibuka): urutan peserta.
+/// - `caregiver.{id}` (selama Pantau Pendamping dibuka): status dosis.
+/// Setelah koneksi pulih, data diambil ulang agar event yang terlewat tidak hilang.
 class CircleProvider extends ChangeNotifier {
   CircleProvider({
     required CircleRepository circleRepository,
     required ChallengeRepository challengeRepository,
+    this._realtime = const OfflineRealtimeService(),
   }) : _circleRepo = circleRepository,
-       _challengeRepo = challengeRepository;
+       _challengeRepo = challengeRepository {
+    _realtimeSubscriptions = [
+      // Penanda "Live" di layar ikut berubah saat koneksi putus/tersambung.
+      _realtime.statusChanges.listen((_) => _notify()),
+      _realtime.onReconnected.listen((_) => _refetchAfterReconnect()),
+    ];
+  }
 
   final CircleRepository _circleRepo;
   final ChallengeRepository _challengeRepo;
+  final RealtimeService _realtime;
+  late final List<StreamSubscription<Object?>> _realtimeSubscriptions;
+
+  /// WebSocket: langganan per circle, per tantangan, dan per pasien.
+  final Map<int, RealtimeListener> _circleListeners = {};
+  final Map<int, List<RealtimeListener>> _challengeWatchers = {};
+  final Map<int, List<RealtimeListener>> _patientWatchers = {};
+  final _nudgeAlerts = StreamController<NudgeAlert>.broadcast();
+
+  /// Item yang baru datang lewat WebSocket (untuk animasi/sorotan di layar).
+  final Set<int> _liveActivityIds = {};
+  final Map<int, Set<int>> _leaderboardChanges = {};
+  final Map<int, int> _leaderboardRevisions = {};
+  final Set<int> _liveDoseIds = {};
 
   List<CircleSummary> _circles = const [];
   LoadState _state = LoadState.idle;
@@ -97,6 +125,26 @@ class CircleProvider extends ChangeNotifier {
   Loadable<PatientToday> patient(int patientId) =>
       _patients[patientId] ?? const Loadable();
 
+  /// WebSocket tersambung → layar menampilkan penanda "Live".
+  bool get isLive => _realtime.status == RealtimeStatus.connected;
+
+  /// Colek untuk saya yang masuk lewat WebSocket (HomeShell menampilkan toast).
+  Stream<NudgeAlert> get nudgeAlerts => _nudgeAlerts.stream;
+
+  /// Aktivitas feed ini baru datang lewat WebSocket (bukan dari muat awal).
+  bool arrivedLive(int activityId) => _liveActivityIds.contains(activityId);
+
+  /// Peserta yang progres/peringkatnya baru berubah lewat WebSocket.
+  Set<int> leaderboardChanges(int challengeId) =>
+      _leaderboardChanges[challengeId] ?? const {};
+
+  /// Bertambah setiap leaderboard diperbarui lewat WebSocket (memicu sorotan).
+  int leaderboardRevision(int challengeId) =>
+      _leaderboardRevisions[challengeId] ?? 0;
+
+  /// Dosis yang statusnya baru berubah lewat WebSocket (layar S12).
+  bool doseChangedLive(int doseId) => _liveDoseIds.contains(doseId);
+
   /// Metrik yang saya bagikan ke circle (default: skor & langkah).
   Set<SharedMetric> get sharedMetrics =>
       _sharedMetrics ?? SharedMetric.defaults;
@@ -124,6 +172,7 @@ class CircleProvider extends ChangeNotifier {
     try {
       _circles = await _circleRepo.fetchCircles();
       _state = LoadState.ready;
+      _syncCircleChannels();
     } on ApiException catch (e) {
       _errorMessage = e.message;
       _state = LoadState.error;
@@ -287,6 +336,21 @@ class CircleProvider extends ChangeNotifier {
         }
       });
 
+  /// WebSocket: layar Pantau Pendamping (S12) dibuka → dengarkan
+  /// `caregiver.{patientId}`. Panggil [unwatchPatient] saat layar ditutup.
+  void watchPatient(int patientId) {
+    _patientWatchers
+        .putIfAbsent(patientId, () => [])
+        .add(_realtime.listen('caregiver.$patientId', _onPatientEvent));
+  }
+
+  void unwatchPatient(int patientId) {
+    final listeners = _patientWatchers[patientId];
+    if (listeners == null || listeners.isEmpty) return;
+    listeners.removeLast().cancel();
+    if (listeners.isEmpty) _patientWatchers.remove(patientId);
+  }
+
   /// CRUD Read: status obat hari ini orang yang saya dampingi (S12).
   Future<void> loadPatient(int patientId) async {
     _patients[patientId] = patient(patientId).loading();
@@ -354,6 +418,21 @@ class CircleProvider extends ChangeNotifier {
   }
 
   // ----------------------------------------------------------- Tantangan
+
+  /// WebSocket: layar Leaderboard (S9) dibuka → dengarkan `challenge.{id}`.
+  /// Panggil [unwatchChallenge] saat layar ditutup.
+  void watchChallenge(int challengeId) {
+    _challengeWatchers
+        .putIfAbsent(challengeId, () => [])
+        .add(_realtime.listen('challenge.$challengeId', _onChallengeEvent));
+  }
+
+  void unwatchChallenge(int challengeId) {
+    final listeners = _challengeWatchers[challengeId];
+    if (listeners == null || listeners.isEmpty) return;
+    listeners.removeLast().cancel();
+    if (listeners.isEmpty) _challengeWatchers.remove(challengeId);
+  }
 
   /// CRUD Read: tantangan beserta peringkat peserta.
   Future<void> loadLeaderboard(int challengeId) async {
@@ -462,6 +541,7 @@ class CircleProvider extends ChangeNotifier {
             for (final c in _circles)
               if (c.id == circle.id) summary else c,
           ];
+    if (index < 0) _syncCircleChannels();
   }
 
   void _forget(int circleId) {
@@ -476,6 +556,7 @@ class CircleProvider extends ChangeNotifier {
       _leaderboards.remove(c.id);
     }
     if (_selectedId == circleId) _selectedId = null;
+    _syncCircleChannels();
   }
 
   void _setNudgesLeft(int circleId, int memberId, int left) {
@@ -555,6 +636,161 @@ class CircleProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> _reloadPatient(int patientId) async {
+    try {
+      final data = await _circleRepo.fetchPatientToday(patientId);
+      _patients[patientId] = Loadable(value: data, state: LoadState.ready);
+      _notify();
+    } on ApiException {
+      // Diabaikan; data lama tetap tampil.
+    }
+  }
+
+  // ------------------------------------------------------ WebSocket
+
+  /// WebSocket: dengarkan channel semua circle saya (feed, anggota baru,
+  /// colek) agar toast colek muncul di layar mana pun.
+  void _syncCircleChannels() {
+    final ids = {for (final c in _circles) c.id};
+    for (final id in [..._circleListeners.keys]) {
+      if (!ids.contains(id)) _circleListeners.remove(id)!.cancel();
+    }
+    for (final id in ids) {
+      _circleListeners.putIfAbsent(
+        id,
+        () => _realtime.listen('circle.$id', _onCircleEvent),
+      );
+    }
+  }
+
+  /// WebSocket: event di channel `circle.{id}` dari HP anggota lain.
+  void _onCircleEvent(RealtimeEvent event) {
+    final circleId = event.data['circle_id'];
+    if (circleId is! int) return;
+    try {
+      switch (event.name) {
+        case 'ActivityCreated':
+          _insertActivity(circleId, CircleActivity.fromJson(event.data));
+        case 'MemberJoined':
+          // Daftar anggota (dan jumlahnya di daftar circle) dimuat ulang.
+          if (_details[circleId]?.value != null) {
+            unawaited(_reloadDetail(circleId));
+          }
+        case 'NudgeSent':
+          if (event.data['to_user_id'] == _userId) {
+            _nudgeAlerts.add(NudgeAlert.fromJson(event.data));
+          }
+      }
+    } on Object catch (e) {
+      debugPrint('Realtime: event ${event.name} tidak terbaca: $e');
+    }
+  }
+
+  /// Feed bertambah di paling atas (tanpa duplikat jika sudah dimuat REST).
+  void _insertActivity(int circleId, CircleActivity activity) {
+    final current = _feeds[circleId];
+    if (current == null || current.any((a) => a.id == activity.id)) return;
+    _liveActivityIds.add(activity.id);
+    _feeds[circleId] = [activity, ...current]
+      ..sort((a, b) => b.id.compareTo(a.id));
+    _notify();
+  }
+
+  /// WebSocket: leaderboard terbaru dari server (`LeaderboardUpdated`).
+  void _onChallengeEvent(RealtimeEvent event) {
+    if (event.name != 'LeaderboardUpdated') return;
+    final challengeId = event.data['challenge_id'];
+    final board = _leaderboards[challengeId]?.value;
+    if (challengeId is! int || board == null) return;
+    try {
+      final entries = [
+        for (final e in event.data['entries'] as List)
+          LeaderboardEntry.fromJson({
+            ...e as Map<String, dynamic>,
+            // Satu siaran untuk semua HP: baris "saya" ditandai di sini.
+            'is_me': e['user_id'] == _userId,
+          }),
+      ];
+      final before = {
+        for (final e in board.entries) e.userId: (e.rank, e.totalProgress),
+      };
+      _leaderboardRevisions[challengeId] = leaderboardRevision(challengeId) + 1;
+      _leaderboardChanges[challengeId] = {
+        for (final e in entries)
+          if (before[e.userId] != (e.rank, e.totalProgress)) e.userId,
+      };
+      _leaderboards[challengeId] = Loadable(
+        value: Leaderboard(challenge: board.challenge, entries: entries),
+        state: LoadState.ready,
+      );
+      _notify();
+    } on Object catch (e) {
+      debugPrint('Realtime: leaderboard tidak terbaca: $e');
+    }
+  }
+
+  /// WebSocket: status dosis berubah (`MedicationStatusChanged`).
+  void _onPatientEvent(RealtimeEvent event) {
+    if (event.name != 'MedicationStatusChanged') return;
+    final patientId = event.data['patient_id'];
+    final today = _patients[patientId]?.value;
+    if (patientId is! int || today == null) return;
+    try {
+      final dose = MedicationDose.fromJson(
+        event.data['dose'] as Map<String, dynamic>,
+      );
+      if (!today.doses.any((d) => d.id == dose.id)) {
+        // Dosis baru (mis. obat baru ditambahkan): ambil ulang daftar lengkap.
+        unawaited(_reloadPatient(patientId));
+        return;
+      }
+      _liveDoseIds.add(dose.id);
+      _patients[patientId] = Loadable(
+        value: today.copyWith(
+          doses: [
+            for (final d in today.doses)
+              if (d.id == dose.id) dose else d,
+          ],
+        ),
+        state: LoadState.ready,
+      );
+      _notify();
+    } on Object catch (e) {
+      debugPrint('Realtime: status dosis tidak terbaca: $e');
+    }
+  }
+
+  /// Koneksi pulih: ambil ulang data layar yang sedang didengarkan.
+  void _refetchAfterReconnect() {
+    for (final id in _circleListeners.keys) {
+      if (_feeds.containsKey(id)) unawaited(_reloadFeed(id));
+      if (_details[id]?.value != null) unawaited(_reloadDetail(id));
+    }
+    for (final id in _challengeWatchers.keys) {
+      unawaited(_reloadLeaderboard(id).then((_) => _notify()));
+    }
+    for (final id in _patientWatchers.keys) {
+      unawaited(_reloadPatient(id));
+    }
+  }
+
+  void _cancelRealtime() {
+    for (final listener in _circleListeners.values) {
+      listener.cancel();
+    }
+    _circleListeners.clear();
+    for (final listeners in [
+      ..._challengeWatchers.values,
+      ..._patientWatchers.values,
+    ]) {
+      for (final listener in listeners) {
+        listener.cancel();
+      }
+    }
+    _challengeWatchers.clear();
+    _patientWatchers.clear();
+  }
+
   void _reset() {
     _circles = const [];
     _state = LoadState.idle;
@@ -568,6 +804,11 @@ class CircleProvider extends ChangeNotifier {
     _challenges.clear();
     _leaderboards.clear();
     _patients.clear();
+    _liveActivityIds.clear();
+    _leaderboardChanges.clear();
+    _leaderboardRevisions.clear();
+    _liveDoseIds.clear();
+    _cancelRealtime();
   }
 
   void _notify() {
@@ -577,6 +818,11 @@ class CircleProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelRealtime();
+    for (final subscription in _realtimeSubscriptions) {
+      unawaited(subscription.cancel());
+    }
+    unawaited(_nudgeAlerts.close());
     super.dispose();
   }
 }

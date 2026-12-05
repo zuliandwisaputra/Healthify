@@ -135,6 +135,10 @@ class FcmService implements PushService {
 
   final FirebaseMessaging? _messagingOverride;
   final FlutterLocalNotificationsPlugin _local;
+
+  /// Pesan foreground yang tidak perlu dijadikan banner, mis. colek yang
+  /// sudah tampil sebagai toast realtime (WebSocket tersambung).
+  bool Function(PushMessage message)? hideForeground;
   final _registered = StreamController<String>.broadcast();
   final _foreground = StreamController<PushMessage>.broadcast();
   final _opened = StreamController<PushMessage>.broadcast();
@@ -234,6 +238,7 @@ class FcmService implements PushService {
   Future<void> _showForeground(RemoteMessage message) async {
     final push = PushMessage.fromRemote(message);
     _foreground.add(push);
+    if (hideForeground?.call(push) ?? false) return;
 
     final notification = message.notification;
     if (notification == null) return;

@@ -7,6 +7,7 @@ import 'package:healthify/core/date_utils.dart';
 import 'package:healthify/core/fcm_service.dart';
 import 'package:healthify/core/permission_service.dart';
 import 'package:healthify/core/prefs_service.dart';
+import 'package:healthify/core/realtime_service.dart';
 import 'package:healthify/core/step_counter.dart';
 import 'package:healthify/models/app_notification.dart';
 import 'package:healthify/models/app_user.dart';
@@ -329,8 +330,11 @@ class FakeMedicationRepository implements MedicationRepository {
     return medications;
   }
 
+  int fetchDosesCalls = 0;
+
   @override
   Future<List<MedicationDose>> fetchTodayDoses() async {
+    fetchDosesCalls++;
     if (error != null) throw error!;
     return doses;
   }
@@ -529,6 +533,9 @@ class FakeCircleRepository implements CircleRepository {
   final List<({int circleId, int userId})> removed = [];
   Exception? error;
   int _nextId = 50;
+  int fetchCircleCalls = 0;
+  int fetchActivitiesCalls = 0;
+  int fetchPatientCalls = 0;
 
   void _check() {
     if (error != null) throw error!;
@@ -546,6 +553,7 @@ class FakeCircleRepository implements CircleRepository {
 
   @override
   Future<CircleDetail> fetchCircle(int id) async {
+    fetchCircleCalls++;
     _check();
     return _find(id);
   }
@@ -665,6 +673,7 @@ class FakeCircleRepository implements CircleRepository {
 
   @override
   Future<PatientToday> fetchPatientToday(int patientId) async {
+    fetchPatientCalls++;
     _check();
     return patients[patientId] ??
         (throw const ApiException('Data tidak ditemukan.', statusCode: 404));
@@ -672,6 +681,7 @@ class FakeCircleRepository implements CircleRepository {
 
   @override
   Future<FeedPage> fetchActivities(int circleId, {int? beforeId}) async {
+    fetchActivitiesCalls++;
     _check();
     final all = activities[circleId] ?? const <CircleActivity>[];
     final items = [
@@ -761,6 +771,7 @@ Challenge testChallenge({
 class FakeChallengeRepository implements ChallengeRepository {
   final Map<int, Challenge> challenges = {};
   final Map<int, List<LeaderboardEntry>> entries = {};
+  int fetchLeaderboardCalls = 0;
   ChallengeInput? lastInput;
   Exception? error;
   int _nextId = 300;
@@ -898,6 +909,7 @@ class FakeChallengeRepository implements ChallengeRepository {
 
   @override
   Future<Leaderboard> fetchLeaderboard(int id) async {
+    fetchLeaderboardCalls++;
     _check();
     return Leaderboard(challenge: _find(id), entries: entries[id] ?? const []);
   }
@@ -1077,3 +1089,105 @@ class FakePushService implements PushService {
   void tapNotification(String route, {int? notificationId}) =>
       _opened.add(PushMessage(route: route, notificationId: notificationId));
 }
+
+// ---------------------------------------------------------------- Fase 5
+
+/// RealtimeService palsu: event WebSocket dikirim manual dengan [emit].
+class FakeRealtimeService implements RealtimeService {
+  FakeRealtimeService({this._status = RealtimeStatus.connected});
+
+  RealtimeStatus _status;
+  final _statusController = StreamController<RealtimeStatus>.broadcast();
+  final _reconnectedController = StreamController<void>.broadcast();
+  final Map<String, List<RealtimeHandler>> _handlers = {};
+  final List<String> connected = [];
+  int disconnectCalls = 0;
+  int resumeCalls = 0;
+
+  /// Channel yang sedang didengarkan (minimal satu pendengar).
+  Set<String> get channels => {
+    for (final entry in _handlers.entries)
+      if (entry.value.isNotEmpty) entry.key,
+  };
+
+  int listenerCount(String channel) => _handlers[channel]?.length ?? 0;
+
+  set status(RealtimeStatus value) {
+    _status = value;
+    _statusController.add(value);
+  }
+
+  /// Seolah server Reverb mengirim event ke [channel].
+  void emit(String channel, String name, Map<String, dynamic> data) {
+    for (final handler in [...?_handlers[channel]]) {
+      handler(RealtimeEvent(channel: channel, name: name, data: data));
+    }
+  }
+
+  /// Seolah koneksi putus lalu tersambung lagi.
+  void reconnect() => _reconnectedController.add(null);
+
+  @override
+  RealtimeStatus get status => _status;
+
+  @override
+  Stream<RealtimeStatus> get statusChanges => _statusController.stream;
+
+  @override
+  Stream<void> get onReconnected => _reconnectedController.stream;
+
+  @override
+  Future<void> connect(String authToken) async => connected.add(authToken);
+
+  @override
+  Future<void> disconnect() async => disconnectCalls++;
+
+  @override
+  void resume() => resumeCalls++;
+
+  @override
+  RealtimeListener listen(String channel, RealtimeHandler handler) {
+    final handlers = _handlers.putIfAbsent(channel, () => []);
+    // Dibungkus agar fungsi yang sama bisa didaftarkan dua kali.
+    void wrapper(RealtimeEvent event) => handler(event);
+    handlers.add(wrapper);
+    return RealtimeListener(() => handlers.remove(wrapper));
+  }
+}
+
+/// Isi event `ActivityCreated` (sama dengan item feed dari server).
+Map<String, dynamic> activityJson({
+  int id = 9,
+  int circleId = 7,
+  String type = 'steps_goal',
+  int userId = 2,
+  String userName = 'Budi Santoso',
+  String message = 'Budi Santoso mencapai 8.000 langkah hari ini',
+}) => {
+  'id': id,
+  'circle_id': circleId,
+  'type': type,
+  'user': {'id': userId, 'name': userName, 'avatar_url': null},
+  'message': message,
+  'note': null,
+  'payload': null,
+  'created_at': DateTime.now().toUtc().toIso8601String(),
+};
+
+/// Isi `dose` di event `MedicationStatusChanged`.
+Map<String, dynamic> doseJson({
+  int id = 1,
+  String status = 'taken',
+  int hour = 7,
+  String name = 'Amlodipine',
+}) => {
+  'id': id,
+  'medication_id': 10,
+  'medication_name': name,
+  'dosage': '5 mg',
+  'scheduled_at': DateTime(2026, 12, 3, hour).toIso8601String(),
+  'status': status,
+  'taken_at': status == 'taken'
+      ? DateTime(2026, 12, 3, hour, 5).toIso8601String()
+      : null,
+};

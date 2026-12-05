@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
+use App\Events\MemberJoined;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JoinCircleRequest;
 use App\Models\Circle;
@@ -48,6 +49,9 @@ class CircleMemberController extends Controller
             $circle->addMember($user);
             $this->feed->record($circle, $user, ActivityType::MemberJoined);
         });
+
+        // FCM N6: anggota lain diberi tahu (listener SendMemberJoinedNotification).
+        MemberJoined::dispatch($circle, $user);
 
         return ApiResponse::success($this->overview->build($circle, $user), "Berhasil bergabung ke {$circle->name}.", 201);
     }

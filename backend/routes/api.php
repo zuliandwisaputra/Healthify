@@ -8,9 +8,11 @@ use App\Http\Controllers\Api\CircleController;
 use App\Http\Controllers\Api\CircleMemberController;
 use App\Http\Controllers\Api\DailyLogController;
 use App\Http\Controllers\Api\EmergencyCardController;
+use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MedicationController;
 use App\Http\Controllers\Api\MedicationLogController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\NudgeController;
 use App\Http\Controllers\Api\PingController;
 use App\Http\Controllers\Api\SettingsController;
@@ -85,4 +87,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/challenges/{challenge}/join', [ChallengeController::class, 'join'])->name('challenges.join');
     Route::delete('/challenges/{challenge}/leave', [ChallengeController::class, 'leave'])->name('challenges.leave');
     Route::get('/challenges/{challenge}/leaderboard', [ChallengeController::class, 'leaderboard'])->name('challenges.leaderboard');
+
+    // Token FCM perangkat (Fase 4): dikirim setelah login, dihapus saat logout.
+    Route::post('/fcm-tokens', [FcmTokenController::class, 'store'])->name('fcm-tokens.store');
+    Route::delete('/fcm-tokens/{token}', [FcmTokenController::class, 'destroy'])->name('fcm-tokens.destroy');
+
+    // Kotak Notifikasi.
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
 });

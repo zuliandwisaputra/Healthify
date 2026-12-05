@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\ChallengeOvertaken;
 use App\Models\Challenge;
 use App\Models\ChallengeParticipant;
 use App\Models\DailyLog;
@@ -17,7 +18,8 @@ class ChallengeProgress
 {
     /**
      * Hitung ulang semua tantangan user yang periodenya mencakup $date.
-     * Dipanggil setiap catatan harian berubah (langkah, air).
+     * Dipanggil setiap catatan harian berubah (langkah, air). Jika progres naik
+     * dan menyalip peserta lain, event ChallengeOvertaken (FCM N5) dikirim.
      */
     public function refreshForUser(User $user, CarbonImmutable $date): void
     {
@@ -30,7 +32,40 @@ class ChallengeProgress
             ->get();
 
         foreach ($participants as $participant) {
+            $before = $participant->total_progress;
             $this->refresh($participant);
+
+            if ($participant->total_progress > $before) {
+                $this->announceOvertakes($participant, $user, $before);
+            }
+        }
+    }
+
+    /**
+     * FCM N5: peserta yang tadinya di atas atau sejajar lalu terlewati
+     * menerima "Kamu disalip ...!". Peserta yang progresnya masih 0 dilewati
+     * agar langkah pertama di awal tantangan tidak memberi tahu semua orang.
+     */
+    private function announceOvertakes(ChallengeParticipant $participant, User $overtaker, int $before): void
+    {
+        $challenge = $participant->challenge;
+
+        if ($challenge->status() !== 'active') {
+            return;
+        }
+
+        $overtaken = $challenge->participants()
+            ->where('user_id', '!=', $participant->user_id)
+            ->where('total_progress', '>', 0)
+            ->where('total_progress', '>=', $before)
+            ->where('total_progress', '<', $participant->total_progress)
+            ->with('user')
+            ->get();
+
+        foreach ($overtaken as $other) {
+            $newRank = 1 + $challenge->participants()->where('total_progress', '>', $other->total_progress)->count();
+
+            ChallengeOvertaken::dispatch($challenge, $overtaker, $other->user, $newRank);
         }
     }
 

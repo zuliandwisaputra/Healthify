@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
+use App\Events\ChallengeCreated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChallengeRequest;
 use App\Http\Resources\ChallengeResource;
@@ -66,6 +67,9 @@ class ChallengeController extends Controller
 
             return $challenge;
         });
+
+        // FCM N6: anggota circle lain diajak ikut (listener SendChallengeCreatedNotification).
+        ChallengeCreated::dispatch($challenge);
 
         return ApiResponse::success($this->resource($challenge), 'Tantangan dibuat.', 201);
     }

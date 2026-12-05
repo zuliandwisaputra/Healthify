@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Contracts\FirebaseTokenVerifier;
+use App\Contracts\PushGateway;
 use App\Services\Firebase\KreaitFirebaseTokenVerifier;
+use App\Services\Push\KreaitPushGateway;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -18,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Verifikasi Firebase ID token memakai kreait; di tes diganti versi palsu.
         $this->app->bind(FirebaseTokenVerifier::class, KreaitFirebaseTokenVerifier::class);
+        // Kirim FCM memakai kreait; di tes diganti Tests\Fakes\FakePushGateway.
+        $this->app->bind(PushGateway::class, KreaitPushGateway::class);
     }
 
     /**

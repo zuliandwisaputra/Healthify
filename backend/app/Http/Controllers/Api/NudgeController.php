@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
+use App\Events\NudgeSent;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreNudgeRequest;
 use App\Models\Circle;
@@ -19,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * POST /api/circles/{id}/nudges (CRUD: Create) — Colek anggota circle
  * (PRD FR-4.4), maksimal 3 kali per orang per hari.
- * Push notification ke penerima ditambahkan di Fase 4.
+ * Penerima mendapat push notification FCM (N4) lewat event NudgeSent.
  */
 class NudgeController extends Controller
 {
@@ -65,6 +66,9 @@ class NudgeController extends Controller
 
             return $nudge;
         });
+
+        // FCM N4: listener SendNudgeNotification mengirim push ke yang dicolek.
+        NudgeSent::dispatch($nudge);
 
         return ApiResponse::success([
             'id' => $nudge->id,

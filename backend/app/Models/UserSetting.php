@@ -23,6 +23,7 @@ class UserSetting extends Model
             'sleep_goal_min' => 'integer',
             'fasting_enabled' => 'boolean',
             'share_metrics' => 'array',
+            'water_reminded_at' => 'immutable_datetime',
         ];
     }
 

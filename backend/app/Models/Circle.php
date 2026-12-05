@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CircleRole;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -81,6 +82,18 @@ class Circle extends Model
         $userId = $user instanceof User ? $user->id : $user;
 
         return $this->members()->where('user_id', $userId)->exists();
+    }
+
+    /**
+     * Semua anggota selain $except (penerima notifikasi N6).
+     *
+     * @return Collection<int, User>
+     */
+    public function otherMembers(User $except): Collection
+    {
+        return User::query()
+            ->whereIn('id', $this->members()->where('user_id', '!=', $except->id)->select('user_id'))
+            ->get();
     }
 
     /**

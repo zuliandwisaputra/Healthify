@@ -45,7 +45,7 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - **Dosis** (`medication_logs`) dibuat oleh `App\Services\MedicationScheduler` (idempoten); obat baru tidak membuat dosis yang jamnya sudah lewat. Fase 4 memakai service yang sama.
 - Data milik user lain → **404** (`Response::denyAsNotFound()` di policy), bukan 403.
 - **Kartu Darurat** tidak punya ChangeNotifier sendiri (PRD hanya 6): layar memakai `EmergencyRepository` lewat `Provider<EmergencyRepository>`; cache offline di `emergency_card_cache`.
-- ChangeNotifier terpasang: Auth, Settings, Health (ProxyProvider3), Medication, Circle (Fase 3). Sisa: Notification (Fase 4).
+- ChangeNotifier terpasang (lengkap 6): Auth, Settings, Health (ProxyProvider3), Medication, Circle (Fase 3), Notification (Fase 4).
 - Data demo: `php artisan healthify:demo-data email@akun.com` (7 hari) atau `php artisan db:seed` (akun demo@healthify.test).
 - Tes widget aplikasi penuh: tab lain tetap hidup di latar (StatefulShellRoute) → scroll pakai `Scrollable` yang `hitTestable()`, dan buka tab lewat `AppTabBar` (lihat helper `_openTab` di `test/app/phase2_screens_test.dart`).
 
@@ -59,6 +59,18 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - Rute Circle ada di cabang tab Circle: `/circle/new`, `/circle/join`, `/circle/challenge/:challengeId(/edit)`, `/circle/caregiver/:userId`, `/circle/:id(/edit, /challenge/new)` — rute statis harus ditulis sebelum `:id`. Sub-layar dibuka dengan `pushNamed` agar kembali ke tab.
 - Bottom sheet memakai `useRootNavigator: true` agar menutupi tab bar melayang.
 - Data demo circle: `php artisan healthify:demo-data email@akun.com --circle` (circle "Keluarga Demo" + 2 akun demo, tantangan, feed, pendamping).
+
+### Keputusan Fase 4 (FCM & Kotak Notifikasi)
+- **Alamat HP = Firebase Installation ID (FID)**, bukan token FCM: `firebase_messaging` 17 men-deprecate `getToken/onTokenRefresh/deleteToken`, dan field `token` di FCM HTTP v1 deprecated. Aplikasi memakai `register()` / `onRegistered` / `unregister()` + meta-data manifest `firebase_messaging_installation_id_enabled=true`; server mengirim dengan field `fid` lewat `RawMessageFromArray` + `sendAll` (kreait 8.7 belum punya target fid). Tabel/endpoint tetap bernama `fcm_tokens` (kolom `token` berisi FID).
+- Server: semua push lewat `App\Services\PushNotifier` (simpan ke `app_notifications` → kirim → hapus FID mati). Gateway = interface `App\Contracts\PushGateway` (`KreaitPushGateway`); `Tests\TestCase` memasang `FakePushGateway` untuk **semua** tes (`$this->push`). Kirim langsung (sinkron), tanpa queue worker.
+- Pemicu: N1 `healthify:remind-medications`, N2 `healthify:flag-missed-doses`, N3 `healthify:remind-water` (scheduler tiap menit, `withoutOverlapping`) → wajib `php artisan schedule:work` di terminal kedua. N4–N6 lewat event (`NudgeSent`, `ChallengeOvertaken`, `MemberJoined`, `ChallengeCreated`, `ShouldDispatchAfterCommit`) + listener di `app/Listeners`. Notifikasi > 30 hari dipangkas `model:prune` 03.15.
+- Aturan: N1 & N3 hanya untuk user yang punya HP terdaftar; N2, N4–N6 selalu masuk Kotak Notifikasi. Dosis terlewat setelah `MEDICATION_MISSED_AFTER_MINUTES` (default 30). N3 tiap 120 menit di jam bangun (default 07.00–21.00) atau buka puasa→sahur saat Mode Puasa (UI Mode Puasa = Fase 6), dicatat di `user_settings.water_reminded_at`. N5 hanya jika benar-benar disalip (bukan seri), maks. 1x/jam per tantangan per orang. Tombol aksi di notifikasi (FR-6.3) ditunda ke Fase 6.
+- Endpoint tambahan di luar PRD: `PATCH /notifications/read-all`. Data FCM: `{type, route, id, notification_id}` (semua string); channel Android `healthify_reminders` (N1–N3, uji) & `healthify_circle` (N4–N6) — `NotificationType::androidChannel()` harus sama dengan `FcmService`.
+- Rute tujuan: N1 `/medication`, N2 `/circle/caregiver/{pasien}`, N3 `/log`, N4 `/circle?select={circle}`, N5/N6 tantangan `/circle/challenge/{id}`, N6 anggota `/circle/{circle}`, uji `/home/notifications` (S15). Hanya rute yang diawali `/` yang dibuka (`appRoute`).
+- Mobile: `FcmService` (interface `PushService`, tes memakai `FakePushService`) — foreground ditampilkan `flutter_local_notifications` (**dikunci 22.x**: 23.x butuh compileSdk 37; butuh core library desugaring). Notifikasi diketuk → `NotificationProvider.openMessage` menandai dibaca + `pendingRoute` → `HomeShell` membuka dengan `go`.
+- Logout: `AuthProvider.addBeforeLogout` → NotificationProvider menghapus FID di server **sebelum** token Sanctum dicabut, lalu `unregister()`. Sesi 401 → hanya `unregister()` lokal.
+- Kotak Notifikasi: geser = hapus dengan "Urungkan" (hapus ke server setelah SnackBar hilang). SnackBar beraksi di Flutter 3.47 bawaannya **menetap** (`persist`), jadi `showMessage` & layar ini memakai `persist: false`.
+- Diagnosis: `php artisan healthify:check-fcm email@akun.com` (kirim notifikasi uji ke semua HP user).
 
 ### Keputusan desain "Daun" (4 Des 2026)
 - Pemilik memilih **Opsi E "Daun"** untuk seluruh aplikasi (menggantikan desain cyan + Atkinson Hyperlegible dan percobaan "Kaca iOS" yang tidak jadi dipakai).

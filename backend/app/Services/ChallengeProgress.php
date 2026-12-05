@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\ChallengeOvertaken;
+use App\Events\LeaderboardUpdated;
 use App\Models\Challenge;
 use App\Models\ChallengeParticipant;
 use App\Models\DailyLog;
@@ -18,7 +19,8 @@ class ChallengeProgress
 {
     /**
      * Hitung ulang semua tantangan user yang periodenya mencakup $date.
-     * Dipanggil setiap catatan harian berubah (langkah, air). Jika progres naik
+     * Dipanggil setiap catatan harian berubah (langkah, air). Jika total berubah,
+     * leaderboard disiarkan realtime (WebSocket, LeaderboardUpdated); jika naik
      * dan menyalip peserta lain, event ChallengeOvertaken (FCM N5) dikirim.
      */
     public function refreshForUser(User $user, CarbonImmutable $date): void
@@ -33,7 +35,11 @@ class ChallengeProgress
 
         foreach ($participants as $participant) {
             $before = $participant->total_progress;
-            $this->refresh($participant);
+            if (! $this->refresh($participant)) {
+                continue;
+            }
+
+            LeaderboardUpdated::dispatch($participant->challenge);
 
             if ($participant->total_progress > $before) {
                 $this->announceOvertakes($participant, $user, $before);
@@ -71,8 +77,9 @@ class ChallengeProgress
 
     /**
      * Hitung ulang total progres satu peserta dari daily_logs.
+     * Mengembalikan true jika totalnya berubah.
      */
-    public function refresh(ChallengeParticipant $participant): void
+    public function refresh(ChallengeParticipant $participant): bool
     {
         $challenge = $participant->challenge;
 
@@ -81,17 +88,22 @@ class ChallengeProgress
             ->whereBetween('log_date', [$challenge->start_date->toDateString(), $challenge->end_date->toDateString()])
             ->sum($challenge->metric->column());
 
-        if ($participant->total_progress !== $total) {
-            $participant->update(['total_progress' => $total]);
+        if ($participant->total_progress === $total) {
+            return false;
         }
+
+        $participant->update(['total_progress' => $total]);
+
+        return true;
     }
 
     /**
      * Leaderboard terurut total progres (peringkat sama jika total sama).
+     * Tanpa $viewer (siaran WebSocket), semua "is_me" bernilai false.
      *
      * @return list<array{rank: int, user_id: int, name: string, avatar_url: ?string, total_progress: int, days_met: int, is_me: bool}>
      */
-    public function leaderboard(Challenge $challenge, User $viewer): array
+    public function leaderboard(Challenge $challenge, ?User $viewer = null): array
     {
         $participants = $challenge->participants()
             ->with('user:id,name,avatar_url')
@@ -117,7 +129,7 @@ class ChallengeProgress
                 'avatar_url' => $participant->user->avatar_url,
                 'total_progress' => $participant->total_progress,
                 'days_met' => $daysMet[$participant->user_id] ?? 0,
-                'is_me' => $participant->user_id === $viewer->id,
+                'is_me' => $participant->user_id === $viewer?->id,
             ];
         }
 

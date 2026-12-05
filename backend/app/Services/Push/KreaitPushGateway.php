@@ -3,6 +3,7 @@
 namespace App\Services\Push;
 
 use App\Contracts\PushGateway;
+use Closure;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Messaging\AndroidConfig;
@@ -18,10 +19,17 @@ use Kreait\Firebase\Messaging\SendReport;
  * Target pesan memakai field "fid" (Firebase Installation ID) karena field
  * "token" sudah deprecated di FCM HTTP v1. Aplikasi mendapat FID dari
  * FirebaseMessaging.register() / onRegistered lalu menyimpannya di fcm_tokens.
+ *
+ * Klien Firebase baru dibuat saat benar-benar mengirim: jika service account
+ * belum terpasang, error-nya ditangkap PushNotifier (dicatat di log) dan aksi
+ * pemicunya (colek, gabung circle, dll.) tetap berhasil.
  */
 class KreaitPushGateway implements PushGateway
 {
-    public function __construct(private Messaging $messaging) {}
+    /**
+     * @param  Messaging|Closure(): Messaging  $messaging
+     */
+    public function __construct(private Messaging|Closure $messaging) {}
 
     public function send(array $tokens, PushMessage $message): PushResult
     {
@@ -45,7 +53,7 @@ class KreaitPushGateway implements PushGateway
             fn (string $fid) => new RawMessageFromArray([...$payload, 'fid' => $fid]),
             $tokens,
         );
-        $reports = $this->messaging->sendAll($messages)->getItems();
+        $reports = $this->messaging()->sendAll($messages)->getItems();
 
         $delivered = 0;
         $dead = [];
@@ -75,5 +83,14 @@ class KreaitPushGateway implements PushGateway
         $error = (string) $report->error()?->getMessage();
 
         return preg_match('/(invalid|not.+valid).+(fid|installation)/i', $error) === 1;
+    }
+
+    private function messaging(): Messaging
+    {
+        if ($this->messaging instanceof Closure) {
+            $this->messaging = ($this->messaging)();
+        }
+
+        return $this->messaging;
     }
 }

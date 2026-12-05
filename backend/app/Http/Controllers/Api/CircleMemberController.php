@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
+use App\Events\LeaderboardUpdated;
 use App\Events\MemberJoined;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JoinCircleRequest;
@@ -69,6 +70,8 @@ class CircleMemberController extends Controller
             return ApiResponse::error('Data tidak ditemukan.', 404);
         }
 
+        $challenges = $circle->challenges()->whereHas('participants', fn ($query) => $query->where('user_id', $user->id))->get();
+
         DB::transaction(function () use ($circle, $user, $member) {
             // Peran pendamping & keikutsertaan tantangan di circle ini ikut dicabut.
             $circle->caregiverLinks()
@@ -79,6 +82,11 @@ class CircleMemberController extends Controller
                 ->delete();
             $member->delete();
         });
+
+        // WebSocket: nama yang keluar hilang dari leaderboard peserta lain.
+        foreach ($challenges as $challenge) {
+            LeaderboardUpdated::dispatch($challenge);
+        }
 
         $leaving = $request->user()->id === $user->id;
 

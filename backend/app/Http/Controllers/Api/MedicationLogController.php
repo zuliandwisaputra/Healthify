@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
 use App\Enums\MedicationStatus;
+use App\Events\MedicationStatusChanged;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateMedicationLogRequest;
 use App\Http\Resources\MedicationLogResource;
@@ -51,7 +52,8 @@ class MedicationLogController extends Controller
         Gate::authorize('update', $medicationLog);
 
         $status = MedicationStatus::from($request->validated('status'));
-        $wasTaken = $medicationLog->status === MedicationStatus::Taken;
+        $previous = $medicationLog->status;
+        $wasTaken = $previous === MedicationStatus::Taken;
 
         $medicationLog->update([
             'status' => $status,
@@ -64,6 +66,11 @@ class MedicationLogController extends Controller
             $this->feed->recordInAllCircles($request->user(), ActivityType::MedicationTaken, [
                 'period' => $this->period($medicationLog->scheduled_at->hour),
             ]);
+        }
+
+        // WebSocket: layar Pantau Pendamping (S12) di HP pendamping ikut berubah.
+        if ($status !== $previous) {
+            MedicationStatusChanged::dispatch($medicationLog);
         }
 
         $message = match ($status) {

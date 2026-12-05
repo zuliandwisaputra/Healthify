@@ -7,9 +7,11 @@ use App\Contracts\PushGateway;
 use App\Services\Firebase\KreaitFirebaseTokenVerifier;
 use App\Services\Push\KreaitPushGateway;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Kreait\Firebase\Contract\Messaging;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,7 +23,10 @@ class AppServiceProvider extends ServiceProvider
         // Verifikasi Firebase ID token memakai kreait; di tes diganti versi palsu.
         $this->app->bind(FirebaseTokenVerifier::class, KreaitFirebaseTokenVerifier::class);
         // Kirim FCM memakai kreait; di tes diganti Tests\Fakes\FakePushGateway.
-        $this->app->bind(PushGateway::class, KreaitPushGateway::class);
+        // Klien Firebase dibuat saat mengirim (bukan saat colek/gabung diproses).
+        $this->app->bind(PushGateway::class, fn (Application $app) => new KreaitPushGateway(
+            fn () => $app->make(Messaging::class),
+        ));
     }
 
     /**

@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\MedicationLogController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\NudgeController;
 use App\Http\Controllers\Api\PingController;
+use App\Http\Controllers\Api\RealtimeConfigController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StepSyncController;
 use App\Http\Controllers\Api\WaterEntryController;
@@ -36,6 +37,9 @@ Route::post('/auth/firebase', [AuthController::class, 'firebase'])
 // Semua rute di bawah ini wajib header Authorization: Bearer <token Sanctum>.
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+    // WebSocket (Fase 5): kunci publik Reverb. Izin channel: POST /api/broadcasting/auth.
+    Route::get('/realtime/config', RealtimeConfigController::class)->name('realtime.config');
 
     Route::get('/me', [MeController::class, 'show'])->name('me.show');
     Route::put('/me', [MeController::class, 'update'])->name('me.update');

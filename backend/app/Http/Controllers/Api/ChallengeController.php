@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\ActivityType;
 use App\Events\ChallengeCreated;
+use App\Events\LeaderboardUpdated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChallengeRequest;
 use App\Http\Resources\ChallengeResource;
@@ -85,6 +86,8 @@ class ChallengeController extends Controller
         foreach ($challenge->participants()->with('challenge')->get() as $participant) {
             $this->progress->refresh($participant);
         }
+        // WebSocket: periode/target berubah → leaderboard di HP peserta ikut berubah.
+        LeaderboardUpdated::dispatch($challenge);
 
         return ApiResponse::success($this->resource($challenge), 'Tantangan diperbarui.');
     }
@@ -119,6 +122,7 @@ class ChallengeController extends Controller
             // Langkah/air yang sudah tercatat sejak tantangan mulai ikut dihitung.
             $this->progress->refresh($participant->setRelation('challenge', $challenge));
             $this->feed->record($challenge->circle, $user, ActivityType::ChallengeJoined, ['challenge_id' => $challenge->id, 'title' => $challenge->title]);
+            LeaderboardUpdated::dispatch($challenge);
         }
 
         return ApiResponse::success($this->resource($challenge), 'Kamu ikut tantangan ini.');
@@ -131,7 +135,10 @@ class ChallengeController extends Controller
     {
         Gate::authorize('view', $challenge);
 
-        $challenge->participants()->where('user_id', $request->user()->id)->delete();
+        $removed = $challenge->participants()->where('user_id', $request->user()->id)->delete();
+        if ($removed > 0) {
+            LeaderboardUpdated::dispatch($challenge);
+        }
 
         return ApiResponse::success($this->resource($challenge), 'Kamu keluar dari tantangan.');
     }

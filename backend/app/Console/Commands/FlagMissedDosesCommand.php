@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Enums\MedicationStatus;
 use App\Enums\NotificationType;
+use App\Events\MedicationStatusChanged;
 use App\Models\CaregiverLink;
 use App\Models\MedicationLog;
 use App\Models\User;
@@ -56,6 +57,14 @@ class FlagMissedDosesCommand extends Command
 
         // CRUD Update: status dosis → missed.
         MedicationLog::query()->whereIn('id', $missed->modelKeys())->update(['status' => MedicationStatus::Missed]);
+
+        // WebSocket: dosis hari ini yang terlewat langsung berubah di layar
+        // Pantau Pendamping (S12) dan di HP pemilik obat.
+        foreach ($missed as $log) {
+            if ($log->scheduled_at->isSameDay($now)) {
+                MedicationStatusChanged::dispatch($log->setAttribute('status', MedicationStatus::Missed));
+            }
+        }
 
         // Pendamping hanya diberi tahu untuk dosis hari ini (bukan sisa hari lalu
         // saat scheduler baru dinyalakan lagi).

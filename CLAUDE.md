@@ -72,6 +72,18 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - Kotak Notifikasi: geser = hapus dengan "Urungkan" (hapus ke server setelah SnackBar hilang). SnackBar beraksi di Flutter 3.47 bawaannya **menetap** (`persist`), jadi `showMessage` & layar ini memakai `persist: false`.
 - Diagnosis: `php artisan healthify:check-fcm email@akun.com` (kirim notifikasi uji ke semua HP user).
 
+### Keputusan Fase 5 (WebSocket / Reverb)
+- **Laravel Reverb 1.14** + klien **`dart_pusher_channels` 1.3** (murni Dart). Satu koneksi per login: `PusherRealtimeService` (`lib/core/realtime_service.dart`), dibuka/ditutup `HealthifyApp._syncRealtime` mengikuti AuthProvider (hanya saat token berganti). Host = host `API_BASE_URL`; kunci publik, port & skema dari `GET /api/realtime/config` (endpoint tambahan di luar PRD). Izin channel: `POST /api/broadcasting/auth` (Sanctum, `withBroadcasting` di `bootstrap/app.php`). Putus → coba lagi 1–30 detik (eksponensial); tersambung ulang → subscribe ulang + data layar diambil ulang (`onReconnected`). `RealtimeService` service biasa, **bukan** ChangeNotifier (tetap 6).
+- Channel privat & event (`broadcastAs` nama pendek): `circle.{id}` → `ActivityCreated`, `NudgeSent`, `MemberJoined`; `challenge.{id}` → `LeaderboardUpdated` (leaderboard lengkap; `is_me` dihitung ulang di HP); `caregiver.{pasien}` → `MedicationStatusChanged`. Otorisasi di `routes/channels.php`: anggota circle / anggota circle tantangan / pasien sendiri atau pendampingnya.
+- Event = `ShouldBroadcastNow` + `ShouldDispatchAfterCommit` + `ShouldRescue`: tanpa queue worker, dikirim setelah commit, dan Reverb mati **tidak** menggagalkan CRUD (error hanya di-report; `client_options` timeout 2–3 detik).
+- Pemicu: `CircleFeed::record` (semua item feed), `ChallengeProgress::refreshForUser` (hanya jika total berubah), ikut/keluar/ubah tantangan, keluar/dikeluarkan dari circle, `PATCH /medication-logs/{id}` (hanya jika status berubah), `healthify:flag-missed-doses` (dosis hari ini).
+- Mobile: `CircleProvider` mendengarkan semua `circle.*` milik user setelah daftar circle dimuat (toast colek tampil di tab mana pun lewat `_NudgeToasts` di HomeShell); `challenge.*` & `caregiver.*` hanya selama S9/S12 terbuka (`watchChallenge`/`watchPatient`, dihitung per pendengar). `MedicationProvider` mendengarkan `caregiver.{saya}` agar dosis yang ditandai terlewat oleh scheduler ikut berubah di HP sendiri.
+- Colek tidak dobel: saat WebSocket tersambung, banner FCM foreground bertipe `nudge` disembunyikan (`FcmService.hideForeground`, diatur di `main()`); Kotak Notifikasi tetap mencatat. WebSocket putus → banner FCM tampil seperti Fase 4.
+- UI: `LiveBadge` (titik berdenyut 5x lalu diam, hemat baterai) + `LiveHighlight` (sorotan memudar 1,6 detik; item feed baru masuk 300 ms) di `lib/widgets/live_widgets.dart`; semuanya tanpa animasi saat "kurangi animasi". Offline → badge hilang + petunjuk tarik-untuk-segarkan.
+- Tes: `HealthifyApp` & provider memakai `OfflineRealtimeService` bawaan; tes realtime memakai `FakeRealtimeService` (`emit`, `reconnect`, `status`) di `test/helpers/fakes.dart`. `phpunit.xml` memakai `BROADCAST_CONNECTION=null`; tes channel mengganti driver ke reverb di dalam tes.
+- `KreaitPushGateway` me-resolve Firebase Messaging secara malas (Closure): service account belum diisi tidak lagi membuat colek/gabung circle error 500.
+- Jalankan Reverb di **terminal ke-4**: `php artisan reverb:start --host=0.0.0.0 --port=8080`. Diagnosis: `php artisan healthify:check-realtime`. `REVERB_HOST=localhost` = alamat Laravel → Reverb (laptop yang sama); HP memakai IP dari `API_BASE_URL` + `REVERB_PORT`. Kunci acak dibuat `php artisan reverb:install`.
+
 ### Keputusan desain "Daun" (4 Des 2026)
 - Pemilik memilih **Opsi E "Daun"** untuk seluruh aplikasi (menggantikan desain cyan + Atkinson Hyperlegible dan percobaan "Kaca iOS" yang tidak jadi dipakai).
 - Font **Plus Jakarta Sans** (OFL) dibundel di `mobile/assets/fonts` (statis 400–800, subset Latin). Tema memakai `textTheme.apply(fontFamily: ...)` agar judul AppBar/dialog ikut font ini.
@@ -112,6 +124,8 @@ Sumber skill: ui-ux-pro-max (github.com/nextlevelbuilder/ui-ux-pro-max-skill, MI
 ```bash
 # Backend (dari folder backend/)
 php artisan serve --host=0.0.0.0 --port=8000
+php artisan schedule:work                              # terminal ke-2 (Fase 4)
+php artisan reverb:start --host=0.0.0.0 --port=8080    # terminal ke-4 (Fase 5)
 php artisan test
 
 # Mobile (dari folder mobile/)

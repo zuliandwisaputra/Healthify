@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActivityType;
+use App\Events\ActivityCreated;
 use App\Models\Circle;
 use App\Models\CircleActivity;
 use App\Models\User;
@@ -12,6 +13,7 @@ use App\Support\SharedMetrics;
  * Pencatat feed aktivitas circle (PRD FR-4.3).
  * Aktivitas yang berasal dari metrik kesehatan (langkah, air, obat) hanya
  * dicatat jika user membagikan metrik itu di pengaturan privasi.
+ * Setiap aktivitas baru juga disiarkan realtime (WebSocket, event ActivityCreated).
  */
 class CircleFeed
 {
@@ -22,11 +24,16 @@ class CircleFeed
      */
     public function record(Circle $circle, User $user, ActivityType $type, array $payload = []): CircleActivity
     {
-        return $circle->activities()->create([
+        $activity = $circle->activities()->create([
             'user_id' => $user->id,
             'type' => $type,
             'payload' => $payload ?: null,
         ]);
+
+        // WebSocket: feed di HP anggota lain bertambah tanpa tarik-untuk-segarkan.
+        ActivityCreated::dispatch($activity->setRelation('user', $user));
+
+        return $activity;
     }
 
     /**

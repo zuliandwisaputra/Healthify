@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warna aksen notifikasi: hijau hutan desain "Daun". -->
+    <color name="notification_color">#1F5C46</color>
+</resources>

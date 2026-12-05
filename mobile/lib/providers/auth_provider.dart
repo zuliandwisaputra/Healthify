@@ -31,6 +31,10 @@ class AuthProvider extends ChangeNotifier {
   /// Splash ditampilkan minimal selama ini agar tidak sekadar berkedip.
   final Duration splashMinDuration;
 
+  /// Dijalankan sebelum token Sanctum dicabut saat logout, mis. menghapus
+  /// alamat FCM HP ini di server (NotificationProvider).
+  final List<Future<void> Function()> _beforeLogout = [];
+
   AuthStatus _status = AuthStatus.unknown;
   AppUser? _user;
   bool _onboardingDone = false;
@@ -178,12 +182,23 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Logout (PRD FR-1.5): sign out Google + Firebase, cabut token di server,
-  /// lalu HAPUS semua key SharedPreferences milik user.
+  /// Daftarkan langkah yang harus jalan sebelum logout (selagi token masih berlaku).
+  void addBeforeLogout(Future<void> Function() callback) =>
+      _beforeLogout.add(callback);
+
+  /// Logout (PRD FR-1.5): hapus token FCM di server, sign out Google +
+  /// Firebase, cabut token di server, lalu HAPUS semua key SharedPreferences.
   Future<void> logout() async {
     if (_busy) return;
     _setBusy(true, clearError: true);
     try {
+      for (final callback in _beforeLogout) {
+        try {
+          await callback().timeout(const Duration(seconds: 5));
+        } on Object {
+          // Offline/gagal: jangan menahan logout.
+        }
+      }
       await _repository.signOut();
     } on Object {
       // Gagal sign out dari Google/Firebase tidak boleh menahan logout lokal.

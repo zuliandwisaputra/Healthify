@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
 import '../../app/theme.dart';
+import '../../providers/notification_provider.dart';
 
 /// Satu tab di [AppTabBar].
 typedef AppTab = ({IconData icon, IconData selectedIcon, String label});
@@ -50,24 +52,70 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFirstTab = navigationShell.currentIndex == 0;
-    return PopScope(
-      // Tombol kembali Android di tab selain Beranda → pindah ke Beranda dulu.
-      canPop: isFirstTab,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onSelect(0);
-      },
-      child: Scaffold(
-        // Isi tab mengalir di belakang tab bar yang melayang.
-        extendBody: true,
-        body: navigationShell,
-        bottomNavigationBar: AppTabBar(
-          tabs: tabs,
-          currentIndex: navigationShell.currentIndex,
-          onSelect: _onSelect,
+    return _OpenTappedNotification(
+      child: PopScope(
+        // Tombol kembali Android di tab selain Beranda → pindah ke Beranda dulu.
+        canPop: isFirstTab,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _onSelect(0);
+        },
+        child: Scaffold(
+          // Isi tab mengalir di belakang tab bar yang melayang.
+          extendBody: true,
+          body: navigationShell,
+          bottomNavigationBar: AppTabBar(
+            tabs: tabs,
+            currentIndex: navigationShell.currentIndex,
+            onSelect: _onSelect,
+          ),
         ),
       ),
     );
   }
+}
+
+/// Deep link FCM: notifikasi yang diketuk (latar/tertutup) dibuka di sini,
+/// setelah login & onboarding selesai, dengan go_router.
+class _OpenTappedNotification extends StatefulWidget {
+  const _OpenTappedNotification({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_OpenTappedNotification> createState() =>
+      _OpenTappedNotificationState();
+}
+
+class _OpenTappedNotificationState extends State<_OpenTappedNotification> {
+  NotificationProvider? _notifications;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final notifications = context.read<NotificationProvider>();
+    if (notifications == _notifications) return;
+    _notifications?.removeListener(_openPending);
+    _notifications = notifications..addListener(_openPending);
+    _openPending();
+  }
+
+  void _openPending() {
+    if (_notifications?.pendingRoute == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = _notifications?.takePendingRoute();
+      if (route != null) GoRouter.of(context).go(route);
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifications?.removeListener(_openPending);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Tab bar putih melayang (gaya "Daun"): tab aktif ditandai pill hijau

@@ -12,6 +12,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications memakai API java.time → wajib desugaring.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -48,4 +50,9 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Pasangan isCoreLibraryDesugaringEnabled di atas (versi yang dipakai plugin).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

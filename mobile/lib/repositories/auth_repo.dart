@@ -147,7 +147,8 @@ class AuthRepository {
   }
 
   /// Logout (PRD FR-1.5): cabut token Sanctum di server, lalu sign out
-  /// dari Firebase & Google. Token FCM ikut dihapus mulai Fase 4.
+  /// dari Firebase & Google. Token FCM sudah dihapus lebih dulu oleh
+  /// NotificationProvider (AuthProvider.addBeforeLogout).
   Future<void> signOut() async {
     try {
       await _api.post('/auth/logout');

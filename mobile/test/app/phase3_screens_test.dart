@@ -51,6 +51,8 @@ Future<void> _pumpCircle(
       challengeRepository: challenges ?? FakeChallengeRepository(),
       permissionService: FakePermissionService(),
       stepCounter: FakeStepCounter(),
+      notificationRepository: FakeNotificationRepository(),
+      pushService: FakePushService(),
       splashMinDuration: Duration.zero,
     ),
   );

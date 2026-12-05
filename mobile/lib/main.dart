@@ -10,6 +10,7 @@ import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/api_client.dart';
 import 'core/constants.dart';
+import 'core/fcm_service.dart';
 import 'core/permission_service.dart';
 import 'core/prefs_service.dart';
 import 'core/step_counter.dart';
@@ -17,6 +18,7 @@ import 'providers/auth_provider.dart';
 import 'providers/circle_provider.dart';
 import 'providers/health_provider.dart';
 import 'providers/medication_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/settings_provider.dart';
 import 'repositories/auth_repo.dart';
 import 'repositories/challenge_repo.dart';
@@ -24,6 +26,7 @@ import 'repositories/circle_repo.dart';
 import 'repositories/emergency_repo.dart';
 import 'repositories/health_repo.dart';
 import 'repositories/medication_repo.dart';
+import 'repositories/notification_repo.dart';
 import 'repositories/settings_repo.dart';
 import 'repositories/system_repo.dart';
 
@@ -37,6 +40,15 @@ Future<void> main() async {
   // SharedPreferences dimuat sekali ke memori sebelum aplikasi tampil.
   final prefs = await PrefsService.create();
   final api = ApiClient();
+  // FCM: siapkan channel notifikasi & listener sebelum aplikasi tampil agar
+  // notifikasi yang membuka aplikasi (terminated) tidak terlewat.
+  final push = FcmService();
+  try {
+    await push.init();
+  } on Object catch (e) {
+    // Mis. HP/emulator tanpa Google Play: aplikasi tetap jalan tanpa push.
+    debugPrint('FCM tidak aktif: $e');
+  }
 
   runApp(
     HealthifyApp(
@@ -49,6 +61,8 @@ Future<void> main() async {
       emergencyRepository: EmergencyRepository(api, prefs),
       circleRepository: CircleRepository(api),
       challengeRepository: ChallengeRepository(api),
+      notificationRepository: NotificationRepository(api),
+      pushService: push,
     ),
   );
 }
@@ -65,6 +79,8 @@ class HealthifyApp extends StatefulWidget {
     required this.emergencyRepository,
     required this.circleRepository,
     required this.challengeRepository,
+    required this.notificationRepository,
+    required this.pushService,
     this.permissionService = const PermissionService(),
     this.stepCounter = const StepCounter(),
     this.splashMinDuration = const Duration(milliseconds: 800),
@@ -79,6 +95,8 @@ class HealthifyApp extends StatefulWidget {
   final EmergencyRepository emergencyRepository;
   final CircleRepository circleRepository;
   final ChallengeRepository challengeRepository;
+  final NotificationRepository notificationRepository;
+  final PushService pushService;
   final PermissionService permissionService;
   final StepCounter stepCounter;
   final Duration splashMinDuration;
@@ -102,13 +120,18 @@ class _HealthifyAppState extends State<HealthifyApp> {
 
   late final AppLifecycleListener _lifecycle;
   HealthProvider? _health;
+  NotificationProvider? _notifications;
 
   @override
   void initState() {
     super.initState();
     _auth.init(); // Splash: cek token di SharedPreferences.
-    // Aplikasi ke latar belakang → kirim langkah sensor yang tertunda.
-    _lifecycle = AppLifecycleListener(onPause: () => _health?.flushSteps());
+    _lifecycle = AppLifecycleListener(
+      // Aplikasi ke latar belakang → kirim langkah sensor yang tertunda.
+      onPause: () => _health?.flushSteps(),
+      // Kembali dibuka → perbarui badge notifikasi yang masuk selama di latar.
+      onResume: () => _notifications?.refresh(),
+    );
   }
 
   @override
@@ -121,8 +144,7 @@ class _HealthifyAppState extends State<HealthifyApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Provider: ChangeNotifier didaftarkan di sini (PRD bagian 6).
-    // NotificationProvider (#6) menyusul di Fase 4.
+    // Provider: 6 ChangeNotifier didaftarkan di sini (PRD bagian 6).
     return MultiProvider(
       providers: [
         // Repository & service biasa (bukan ChangeNotifier).
@@ -155,6 +177,15 @@ class _HealthifyAppState extends State<HealthifyApp> {
             challengeRepository: widget.challengeRepository,
           ),
           update: (_, auth, circles) => circles!..updateAuth(auth),
+        ),
+
+        // #6 NotificationProvider: Kotak Notifikasi, badge, FID FCM, deep link.
+        ChangeNotifierProxyProvider<AuthProvider, NotificationProvider>(
+          create: (_) => _notifications = NotificationProvider(
+            repository: widget.notificationRepository,
+            push: widget.pushService,
+          ),
+          update: (_, auth, notifications) => notifications!..updateAuth(auth),
         ),
 
         // #3 HealthProvider: bergantung pada user, target harian, dan

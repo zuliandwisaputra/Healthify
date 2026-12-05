@@ -13,6 +13,7 @@ import '../../models/medication.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/health_provider.dart';
 import '../../providers/medication_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
@@ -62,6 +63,10 @@ class HomeScreen extends StatelessWidget {
     final hasDoses = context.select<MedicationProvider, bool>(
       (m) => m.todayDoses.isNotEmpty,
     );
+    // Badge lonceng: hanya rebuild jika jumlah belum dibaca berubah.
+    final unread = context.select<NotificationProvider, int>(
+      (n) => n.unreadCount,
+    );
     final today = DateFormat('EEEE, d MMMM', 'id').format(DateTime.now());
     const overlap = 22.0;
 
@@ -96,10 +101,17 @@ class HomeScreen extends StatelessWidget {
                       ),
                       eyebrow: today,
                       title: firstName == null ? 'Halo!' : 'Halo, $firstName!',
-                      actions: const [
+                      actions: [
                         HeaderButton(
-                          icon: Icons.notifications_none_rounded,
-                          tooltip: 'Kotak notifikasi (segera hadir)',
+                          icon: unread > 0
+                              ? Icons.notifications_rounded
+                              : Icons.notifications_none_rounded,
+                          tooltip: unread > 0
+                              ? 'Kotak notifikasi, $unread belum dibaca'
+                              : 'Kotak notifikasi',
+                          badgeCount: unread,
+                          onPressed: () =>
+                              context.goNamed(AppRoutes.notificationsName),
                         ),
                       ],
                     ),

@@ -4,9 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:healthify/core/api_client.dart';
 import 'package:healthify/core/date_utils.dart';
+import 'package:healthify/core/fcm_service.dart';
 import 'package:healthify/core/permission_service.dart';
 import 'package:healthify/core/prefs_service.dart';
 import 'package:healthify/core/step_counter.dart';
+import 'package:healthify/models/app_notification.dart';
 import 'package:healthify/models/app_user.dart';
 import 'package:healthify/models/challenge.dart';
 import 'package:healthify/models/circle.dart';
@@ -20,6 +22,7 @@ import 'package:healthify/repositories/circle_repo.dart';
 import 'package:healthify/repositories/emergency_repo.dart';
 import 'package:healthify/repositories/health_repo.dart';
 import 'package:healthify/repositories/medication_repo.dart';
+import 'package:healthify/repositories/notification_repo.dart';
 import 'package:healthify/repositories/settings_repo.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -898,4 +901,179 @@ class FakeChallengeRepository implements ChallengeRepository {
     _check();
     return Leaderboard(challenge: _find(id), entries: entries[id] ?? const []);
   }
+}
+
+// ---------------------------------------------------------------- Fase 4
+
+AppNotification testNotification({
+  int id = 1,
+  NotificationKind kind = NotificationKind.nudge,
+  String title = 'Budi mencolekmu',
+  String body = 'Ayo semangat jaga kesehatan hari ini!',
+  String? route = '/circle?select=1',
+  DateTime? createdAt,
+  bool read = false,
+}) {
+  final at = createdAt ?? DateTime.now().subtract(const Duration(minutes: 5));
+  return AppNotification(
+    id: id,
+    kind: kind,
+    title: title,
+    body: body,
+    route: route,
+    createdAt: at,
+    readAt: read ? at : null,
+  );
+}
+
+/// NotificationRepository palsu berbasis memori (Kotak Notifikasi + FID).
+class FakeNotificationRepository implements NotificationRepository {
+  List<AppNotification> items = [];
+
+  /// Ukuran halaman (server memakai 30).
+  int pageSize = 30;
+  Exception? error;
+
+  /// Jika diisi, hanya aksi ubah/hapus yang gagal (muat tetap berhasil).
+  Exception? writeError;
+
+  final List<String> registered = [];
+  final List<String> unregistered = [];
+  final List<int?> fetchedBefore = [];
+  final List<int> markedRead = [];
+  int markAllCalls = 0;
+  final List<int> deleted = [];
+
+  int get _unread => items.where((item) => !item.isRead).length;
+
+  void _check([Exception? override]) {
+    final e = override ?? error;
+    if (e != null) throw e;
+  }
+
+  @override
+  Future<NotificationPage> fetchNotifications({int? beforeId}) async {
+    _check();
+    fetchedBefore.add(beforeId);
+    final sorted = [...items]..sort((a, b) => b.id.compareTo(a.id));
+    final rest = [
+      for (final item in sorted)
+        if (beforeId == null || item.id < beforeId) item,
+    ];
+    final page = rest.take(pageSize).toList();
+    return NotificationPage(
+      items: page,
+      unreadCount: _unread,
+      nextBeforeId: rest.length > pageSize ? page.last.id : null,
+    );
+  }
+
+  @override
+  Future<void> markRead(int id) async {
+    _check(writeError);
+    markedRead.add(id);
+    items = [
+      for (final item in items)
+        item.id == id ? item.markedRead(DateTime.now()) : item,
+    ];
+  }
+
+  @override
+  Future<void> markAllRead() async {
+    _check(writeError);
+    markAllCalls++;
+    items = [for (final item in items) item.markedRead(DateTime.now())];
+  }
+
+  @override
+  Future<void> delete(int id) async {
+    _check(writeError);
+    deleted.add(id);
+    items = [
+      for (final item in items)
+        if (item.id != id) item,
+    ];
+  }
+
+  @override
+  Future<void> registerDevice(
+    String installationId, {
+    String? deviceName,
+  }) async {
+    _check();
+    registered.add(installationId);
+  }
+
+  @override
+  Future<void> unregisterDevice(String installationId) async {
+    _check();
+    unregistered.add(installationId);
+  }
+}
+
+/// PushService palsu: tes memicu FID, pesan foreground, dan notifikasi diketuk.
+class FakePushService implements PushService {
+  FakePushService({this.fidOnRegister = 'fid-test-1', this.launchMessage});
+
+  /// FID yang "diberikan Firebase" saat register(); null = tidak ada.
+  String? fidOnRegister;
+  PushMessage? launchMessage;
+  String? _fid;
+  int registerCalls = 0;
+  int unregisterCalls = 0;
+
+  final _registered = StreamController<String>.broadcast();
+  final _foreground = StreamController<PushMessage>.broadcast();
+  final _opened = StreamController<PushMessage>.broadcast();
+
+  @override
+  String? get installationId => _fid;
+
+  @override
+  String get deviceName => 'HP Tes';
+
+  @override
+  Stream<String> get onRegistered => _registered.stream;
+
+  @override
+  Stream<PushMessage> get onForegroundMessage => _foreground.stream;
+
+  @override
+  Stream<PushMessage> get onOpened => _opened.stream;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> register() async {
+    registerCalls++;
+    final fid = fidOnRegister;
+    if (fid != null) emitRegistered(fid);
+  }
+
+  @override
+  Future<void> unregister() async {
+    unregisterCalls++;
+    _fid = null;
+  }
+
+  @override
+  Future<PushMessage?> takeLaunchMessage() async {
+    final message = launchMessage;
+    launchMessage = null;
+    return message;
+  }
+
+  /// FID baru dari Firebase (mis. setelah register atau FID berganti).
+  void emitRegistered(String fid) {
+    _fid = fid;
+    _registered.add(fid);
+  }
+
+  void emitForeground([PushMessage message = const PushMessage()]) =>
+      _foreground.add(message);
+
+  /// Pengguna mengetuk notifikasi di panel HP.
+  void tapNotification(String route, {int? notificationId}) =>
+      _opened.add(PushMessage(route: route, notificationId: notificationId));
 }

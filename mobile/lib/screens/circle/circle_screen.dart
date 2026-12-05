@@ -60,7 +60,10 @@ Future<void> showCircleActions(BuildContext context) async {
 /// tantangan berjalan, dan feed aktivitas.
 /// Data dimuat saat tab dibuka & lewat tarik-untuk-segarkan (realtime: Fase 5).
 class CircleScreen extends StatelessWidget {
-  const CircleScreen({super.key});
+  const CircleScreen({super.key, this.selectCircleId});
+
+  /// Circle yang langsung ditampilkan (dari notifikasi colek).
+  final int? selectCircleId;
 
   @override
   Widget build(BuildContext context) {
@@ -102,50 +105,88 @@ class CircleScreen extends StatelessWidget {
       ),
     );
 
-    return AppPage(
-      headerStatusBar: true,
-      body: switch (circles.state) {
-        LoadState.error when circles.circles.isEmpty => ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            header,
-            ErrorView(
-              message: circles.errorMessage ?? 'Terjadi kesalahan.',
-              onRetry: circles.load,
-            ),
-          ],
-        ),
-        LoadState.idle ||
-        LoadState.loading when circles.circles.isEmpty => ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            header,
-            const SizedBox(
-              height: 160,
-              child: LoadingView(message: 'Memuat circle…'),
-            ),
-          ],
-        ),
-        _ when selected == null => ListView(
-          padding: EdgeInsets.only(bottom: bodyPadding(context).bottom),
-          children: [header, const SizedBox(height: 24), const _NoCircle()],
-        ),
-        _ => RefreshIndicator(
-          onRefresh: circles.load,
-          child: ListView(
-            padding: EdgeInsets.only(bottom: bodyPadding(context).bottom),
+    return _FocusCircle(
+      circleId: selectCircleId,
+      child: AppPage(
+        headerStatusBar: true,
+        body: switch (circles.state) {
+          LoadState.error when circles.circles.isEmpty => ListView(
+            padding: EdgeInsets.zero,
             children: [
               header,
-              Padding(
-                padding: bodyPadding(context).copyWith(top: 4, bottom: 0),
-                child: _CircleBody(circles: circles, circleId: selected.id),
+              ErrorView(
+                message: circles.errorMessage ?? 'Terjadi kesalahan.',
+                onRetry: circles.load,
               ),
             ],
           ),
-        ),
-      },
+          LoadState.idle ||
+          LoadState.loading when circles.circles.isEmpty => ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              header,
+              const SizedBox(
+                height: 160,
+                child: LoadingView(message: 'Memuat circle…'),
+              ),
+            ],
+          ),
+          _ when selected == null => ListView(
+            padding: EdgeInsets.only(bottom: bodyPadding(context).bottom),
+            children: [header, const SizedBox(height: 24), const _NoCircle()],
+          ),
+          _ => RefreshIndicator(
+            onRefresh: circles.load,
+            child: ListView(
+              padding: EdgeInsets.only(bottom: bodyPadding(context).bottom),
+              children: [
+                header,
+                Padding(
+                  padding: bodyPadding(context).copyWith(top: 4, bottom: 0),
+                  child: _CircleBody(circles: circles, circleId: selected.id),
+                ),
+              ],
+            ),
+          ),
+        },
+      ),
     );
   }
+}
+
+/// Saat dibuka dari notifikasi colek: pilih circle pengirim & muat ulang feed.
+class _FocusCircle extends StatefulWidget {
+  const _FocusCircle({required this.circleId, required this.child});
+
+  final int? circleId;
+  final Widget child;
+
+  @override
+  State<_FocusCircle> createState() => _FocusCircleState();
+}
+
+class _FocusCircleState extends State<_FocusCircle> {
+  @override
+  void initState() {
+    super.initState();
+    _focus(widget.circleId);
+  }
+
+  @override
+  void didUpdateWidget(_FocusCircle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.circleId != oldWidget.circleId) _focus(widget.circleId);
+  }
+
+  void _focus(int? circleId) {
+    if (circleId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CircleProvider>().focusCircle(circleId);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _NoCircle extends StatelessWidget {

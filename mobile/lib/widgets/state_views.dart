@@ -202,7 +202,8 @@ class SectionCard extends StatelessWidget {
   }
 }
 
-/// Tampilkan pesan singkat di bawah layar.
+/// Tampilkan pesan singkat di bawah layar. Pesan dengan tombol (mis.
+/// "Urungkan") tetap hilang sendiri; bawaan Flutter membuatnya menetap.
 void showMessage(
   BuildContext context,
   String message, {
@@ -210,7 +211,9 @@ void showMessage(
 }) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), action: action));
+    ..showSnackBar(
+      SnackBar(content: Text(message), action: action, persist: false),
+    );
 }
 
 /// Konfirmasi untuk aksi permanen, dengan tombol yang menyebut aksinya

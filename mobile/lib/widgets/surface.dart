@@ -240,12 +240,19 @@ class HeaderButton extends StatelessWidget {
     required this.tooltip,
     this.onPressed,
     this.badge = false,
+    this.badgeCount = 0,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+
+  /// Titik kecil di pojok ikon.
   final bool badge;
+
+  /// Angka di pojok ikon (mis. notifikasi belum dibaca); 0 = disembunyikan.
+  /// Sebutkan juga angkanya di [tooltip] untuk pembaca layar.
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -278,7 +285,13 @@ class HeaderButton extends StatelessWidget {
                       alpha: onPressed == null ? 0.7 : 1,
                     ),
                   ),
-                  if (badge)
+                  if (badgeCount > 0)
+                    Positioned(
+                      top: 3,
+                      right: 2,
+                      child: _CountBadge(count: badgeCount),
+                    )
+                  else if (badge)
                     Positioned(
                       top: 11,
                       right: 12,
@@ -295,6 +308,39 @@ class HeaderButton extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pill angka lime di atas header hijau (kontras tinggi, bukan merah di hijau).
+class _CountBadge extends StatelessWidget {
+  const _CountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: ShapeDecoration(
+          color: p.lime,
+          shape: StadiumBorder(side: BorderSide(color: p.forest, width: 2)),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          count > 99 ? '99+' : '$count',
+          style: TextStyle(
+            color: p.onLime,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            height: 1.2,
           ),
         ),
       ),

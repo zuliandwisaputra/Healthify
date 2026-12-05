@@ -45,6 +45,8 @@ Future<void> _pumpApp(
       challengeRepository: FakeChallengeRepository(),
       permissionService: permissions ?? FakePermissionService(),
       stepCounter: FakeStepCounter(),
+      notificationRepository: FakeNotificationRepository(),
+      pushService: FakePushService(),
       splashMinDuration: Duration.zero,
     ),
   );

@@ -20,6 +20,7 @@ import '../screens/home/history_screen.dart';
 import '../screens/log/log_screen.dart';
 import '../screens/medication/medication_form_screen.dart';
 import '../screens/medication/medication_screen.dart';
+import '../screens/notifications/notifications_screen.dart';
 import '../screens/profile/goals_edit_screen.dart';
 import '../screens/profile/profile_edit_screen.dart';
 import '../screens/profile/profile_screen.dart';
@@ -44,6 +45,7 @@ abstract final class AppRoutes {
   // Nama rute untuk context.goNamed(...).
   static const serverCheck = 'server-check';
   static const historyName = 'history';
+  static const notificationsName = 'notifications';
   static const medicationNewName = 'medication-new';
   static const medicationEditName = 'medication-edit';
   static const emergencyName = 'emergency-card';
@@ -146,6 +148,12 @@ GoRouter createRouter({
                     name: AppRoutes.historyName,
                     builder: (context, state) => const HistoryScreen(),
                   ),
+                  // S15 Kotak Notifikasi (lonceng di Beranda)
+                  GoRoute(
+                    path: 'notifications',
+                    name: AppRoutes.notificationsName,
+                    builder: (context, state) => const NotificationsScreen(),
+                  ),
                 ],
               ),
             ],
@@ -164,7 +172,12 @@ GoRouter createRouter({
               GoRoute(
                 path: AppRoutes.circle,
                 name: 'circle',
-                builder: (context, state) => const CircleScreen(),
+                // Notifikasi colek membuka /circle?select={id} (circle pengirim).
+                builder: (context, state) => CircleScreen(
+                  selectCircleId: int.tryParse(
+                    state.uri.queryParameters['select'] ?? '',
+                  ),
+                ),
                 // Rute statis ditulis sebelum ':id' agar tidak tertangkap.
                 routes: [
                   GoRoute(

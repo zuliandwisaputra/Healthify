@@ -143,6 +143,14 @@ class CircleProvider extends ChangeNotifier {
     if (detail(circleId).state == LoadState.idle) loadCircle(circleId);
   }
 
+  /// Deep link notifikasi colek: tampilkan circle ini & muat ulang feed-nya.
+  void focusCircle(int circleId) {
+    _selectedId = circleId;
+    _notify();
+    // Daftar belum dimuat → load() nanti memuat circle yang dipilih ini.
+    if (_state == LoadState.ready) loadCircle(circleId);
+  }
+
   /// CRUD Read: anggota (+data yang dibagikan), feed halaman pertama, dan
   /// tantangan satu circle sekaligus.
   Future<void> loadCircle(int circleId) async {

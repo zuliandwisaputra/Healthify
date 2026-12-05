@@ -82,6 +82,8 @@ Future<_App> _pumpLoggedIn(
       challengeRepository: FakeChallengeRepository(),
       permissionService: FakePermissionService(),
       stepCounter: FakeStepCounter(),
+      notificationRepository: FakeNotificationRepository(),
+      pushService: FakePushService(),
       splashMinDuration: Duration.zero,
     ),
   );

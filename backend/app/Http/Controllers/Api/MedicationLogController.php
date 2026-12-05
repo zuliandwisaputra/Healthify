@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActivityType;
 use App\Enums\MedicationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateMedicationLogRequest;
 use App\Http\Resources\MedicationLogResource;
 use App\Models\MedicationLog;
+use App\Services\CircleFeed;
 use App\Services\MedicationScheduler;
 use App\Support\ApiResponse;
 use Carbon\CarbonImmutable;
@@ -19,7 +21,10 @@ use Illuminate\Support\Facades\Gate;
  */
 class MedicationLogController extends Controller
 {
-    public function __construct(private MedicationScheduler $scheduler) {}
+    public function __construct(
+        private MedicationScheduler $scheduler,
+        private CircleFeed $feed,
+    ) {}
 
     /**
      * GET /api/medication-logs/today (CRUD: Read).
@@ -46,11 +51,20 @@ class MedicationLogController extends Controller
         Gate::authorize('update', $medicationLog);
 
         $status = MedicationStatus::from($request->validated('status'));
+        $wasTaken = $medicationLog->status === MedicationStatus::Taken;
 
         $medicationLog->update([
             'status' => $status,
             'taken_at' => $status === MedicationStatus::Taken ? now() : null,
         ]);
+
+        // Kabar ke feed circle (hanya jika user membagikan metrik "obat"),
+        // tanpa nama obat: "Bu Sari sudah minum obat pagi".
+        if ($status === MedicationStatus::Taken && ! $wasTaken) {
+            $this->feed->recordInAllCircles($request->user(), ActivityType::MedicationTaken, [
+                'period' => $this->period($medicationLog->scheduled_at->hour),
+            ]);
+        }
 
         $message = match ($status) {
             MedicationStatus::Taken => 'Ditandai sudah diminum.',
@@ -59,5 +73,15 @@ class MedicationLogController extends Controller
         };
 
         return ApiResponse::success(new MedicationLogResource($medicationLog->load('medication')), $message);
+    }
+
+    private function period(int $hour): string
+    {
+        return match (true) {
+            $hour < 11 => 'pagi',
+            $hour < 15 => 'siang',
+            $hour < 18 => 'sore',
+            default => 'malam',
+        };
     }
 }

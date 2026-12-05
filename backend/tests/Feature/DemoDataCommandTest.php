@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\CaregiverLink;
+use App\Models\Circle;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -52,5 +54,28 @@ class DemoDataCommandTest extends TestCase
         $this->artisan('healthify:demo-data', ['email' => 'belum-login@example.com'])
             ->expectsOutputToContain('Login dulu di aplikasi')
             ->assertFailed();
+    }
+
+    public function test_circle_option_seeds_demo_circle_with_challenge_and_feed(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 3)->setTime(10, 0));
+        $user = User::factory()->create(['email' => 'raka@example.com', 'name' => 'Zulian']);
+
+        $this->artisan('healthify:demo-data', ['email' => 'raka@example.com', '--circle' => true])
+            ->expectsOutputToContain('Keluarga Demo')
+            ->assertSuccessful();
+        // Dijalankan ulang tidak menggandakan circle, anggota, maupun feed.
+        $this->artisan('healthify:demo-data', ['email' => 'raka@example.com', '--circle' => true])->assertSuccessful();
+
+        $circle = Circle::query()->sole();
+        $this->assertSame($user->id, $circle->owner_id);
+        $this->assertSame(3, $circle->members()->count());
+        $this->assertSame(10, $circle->activities()->count());
+        $this->assertTrue(CaregiverLink::query()->where('caregiver_id', $user->id)->exists());
+
+        $challenge = $circle->challenges()->sole();
+        $this->assertSame('active', $challenge->status());
+        $this->assertSame(3, $challenge->participants()->count());
+        $this->assertTrue($challenge->participants()->get()->every(fn ($p) => $p->total_progress > 0));
     }
 }

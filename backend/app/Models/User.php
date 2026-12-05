@@ -104,6 +104,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<ChallengeParticipant, $this>
+     */
+    public function challengeParticipations(): HasMany
+    {
+        return $this->hasMany(ChallengeParticipant::class);
+    }
+
+    /**
      * @return HasMany<AppNotification, $this>
      */
     public function appNotifications(): HasMany

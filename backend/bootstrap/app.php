@@ -45,7 +45,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return match ($e->getStatusCode()) {
                 404 => ApiResponse::error('Data tidak ditemukan.', 404),
-                403 => ApiResponse::error('Kamu tidak punya akses ke data ini.', 403),
+                // Pesan khusus dari policy (Response::deny('...')) diteruskan apa adanya.
+                403 => ApiResponse::error(
+                    in_array($e->getMessage(), ['', 'This action is unauthorized.'], true)
+                        ? 'Kamu tidak punya akses ke data ini.'
+                        : $e->getMessage(),
+                    403,
+                ),
                 default => null,
             };
         });

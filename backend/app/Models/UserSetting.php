@@ -42,6 +42,21 @@ class UserSetting extends Model
     ];
 
     /**
+     * Metrik default yang dibagikan ke circle (PRD FR-4.5).
+     */
+    public const DEFAULT_SHARED = ['score', 'steps'];
+
+    /**
+     * Metrik yang dibagikan user ini ke anggota circle.
+     *
+     * @return list<string>
+     */
+    public function sharedMetrics(): array
+    {
+        return array_values($this->share_metrics ?? self::DEFAULT_SHARED);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo

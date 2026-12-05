@@ -1,11 +1,17 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CaregiverController;
+use App\Http\Controllers\Api\ChallengeController;
+use App\Http\Controllers\Api\CircleActivityController;
+use App\Http\Controllers\Api\CircleController;
+use App\Http\Controllers\Api\CircleMemberController;
 use App\Http\Controllers\Api\DailyLogController;
 use App\Http\Controllers\Api\EmergencyCardController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MedicationController;
 use App\Http\Controllers\Api\MedicationLogController;
+use App\Http\Controllers\Api\NudgeController;
 use App\Http\Controllers\Api\PingController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\StepSyncController;
@@ -56,4 +62,27 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/emergency-card', [EmergencyCardController::class, 'show'])->name('emergency-card.show');
     Route::put('/emergency-card', [EmergencyCardController::class, 'update'])->name('emergency-card.update');
     Route::delete('/emergency-card', [EmergencyCardController::class, 'destroy'])->name('emergency-card.destroy');
+
+    // Health Circle: buat, gabung lewat kode, anggota (Fase 3).
+    Route::post('/circles/join', [CircleMemberController::class, 'join'])
+        ->middleware('throttle:circle-join')
+        ->name('circles.join');
+    Route::apiResource('circles', CircleController::class);
+    Route::delete('/circles/{circle}/members/{user}', [CircleMemberController::class, 'destroy'])->name('circles.members.destroy');
+
+    // Pendamping (caregiver).
+    Route::post('/circles/{circle}/caregivers', [CaregiverController::class, 'store'])->name('circles.caregivers.store');
+    Route::delete('/caregivers/{caregiverLink}', [CaregiverController::class, 'destroy'])->name('caregivers.destroy');
+    Route::get('/caregiver/patients/{user}/today', [CaregiverController::class, 'patientToday'])->name('caregiver.patients.today');
+
+    // Feed & colek.
+    Route::get('/circles/{circle}/activities', [CircleActivityController::class, 'index'])->name('circles.activities.index');
+    Route::post('/circles/{circle}/nudges', [NudgeController::class, 'store'])->name('circles.nudges.store');
+
+    // Tantangan bareng & leaderboard.
+    Route::get('/circles/{circle}/challenges', [ChallengeController::class, 'index'])->name('circles.challenges.index');
+    Route::apiResource('challenges', ChallengeController::class)->only(['store', 'update', 'destroy']);
+    Route::post('/challenges/{challenge}/join', [ChallengeController::class, 'join'])->name('challenges.join');
+    Route::delete('/challenges/{challenge}/leave', [ChallengeController::class, 'leave'])->name('challenges.leave');
+    Route::get('/challenges/{challenge}/leaderboard', [ChallengeController::class, 'leaderboard'])->name('challenges.leaderboard');
 });

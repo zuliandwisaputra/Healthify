@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Casts\DateOnly;
+use App\Observers\DailyLogObserver;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Catatan harian user (CRUD utama Beranda & Catat Harian).
  */
+#[ObservedBy(DailyLogObserver::class)]
 #[Fillable(['log_date', 'steps', 'water_ml', 'sleep_minutes', 'bed_time', 'wake_time', 'weight_kg', 'mood', 'energy', 'note', 'health_score'])]
 class DailyLog extends Model
 {

@@ -84,7 +84,8 @@ class DailyLogController extends Controller
         $day = LogDate::parse($date)->toDateString();
         $user = $request->user();
 
-        $deleted = DB::transaction(fn () => $user->dailyLogs()->where('log_date', $day)->delete()
+        // Dihapus lewat model agar observer menghitung ulang progres tantangan.
+        $deleted = DB::transaction(fn () => (int) $user->dailyLogs()->where('log_date', $day)->first()?->delete()
             + $user->waterEntries()->where('log_date', $day)->delete());
 
         if ($deleted === 0) {

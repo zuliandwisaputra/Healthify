@@ -2,17 +2,18 @@
 
 namespace Database\Seeders;
 
+use App\Actions\SeedDemoCircle;
 use App\Actions\SeedDemoData;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeder data dummy 7 hari untuk akun demo (tanpa login Google).
+ * Seeder data dummy 7 hari + circle demo untuk akun demo (tanpa login Google).
  * Untuk akun Google sendiri pakai: php artisan healthify:demo-data email@anda.com
  */
 class DemoDataSeeder extends Seeder
 {
-    public function run(SeedDemoData $seedDemoData): void
+    public function run(SeedDemoData $seedDemoData, SeedDemoCircle $seedDemoCircle): void
     {
         $user = User::query()->firstOrCreate(
             ['email' => 'demo@healthify.test'],
@@ -25,5 +26,6 @@ class DemoDataSeeder extends Seeder
         );
 
         $seedDemoData($user, 7);
+        $seedDemoCircle($user);
     }
 }

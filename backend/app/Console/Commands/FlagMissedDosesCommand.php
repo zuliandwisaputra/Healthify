@@ -7,6 +7,7 @@ use App\Enums\NotificationType;
 use App\Models\CaregiverLink;
 use App\Models\MedicationLog;
 use App\Models\User;
+use App\Services\MedicationScheduler;
 use App\Services\PushNotifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
@@ -18,15 +19,27 @@ use Illuminate\Support\Collection;
  * FCM N2 (terjadwal tiap menit): dosis yang masih "pending" 30 menit setelah
  * jadwal diubah menjadi "missed", lalu semua pendamping user itu diberi tahu
  * (PRD FR-6.4). Tap notifikasi membuka layar Pantau Pendamping.
+ *
+ * Dosis hari ini milik user yang punya pendamping dibuat di sini juga, agar
+ * pendamping tetap diberi tahu walau aplikasi user itu belum dibuka hari ini.
  */
 #[Signature('healthify:flag-missed-doses')]
 #[Description('N2: tandai dosis obat terlewat dan beri tahu pendamping')]
 class FlagMissedDosesCommand extends Command
 {
-    public function handle(PushNotifier $notifier): int
+    public function handle(PushNotifier $notifier, MedicationScheduler $scheduler): int
     {
         $now = CarbonImmutable::now();
         $minutes = (int) config('healthify.medication_missed_after_minutes');
+
+        User::query()
+            ->whereIn('id', CaregiverLink::query()->select('patient_id'))
+            ->whereHas('medications', fn ($query) => $query->where('is_active', true))
+            ->chunkById(100, function (Collection $patients) use ($scheduler, $now): void {
+                foreach ($patients as $patient) {
+                    $scheduler->ensureLogsForDate($patient, $now->startOfDay());
+                }
+            });
 
         $missed = MedicationLog::query()
             ->with('user')

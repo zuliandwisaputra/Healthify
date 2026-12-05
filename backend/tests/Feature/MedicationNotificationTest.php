@@ -109,6 +109,21 @@ class MedicationNotificationTest extends TestCase
         $this->assertCount(1, $this->push->messagesTo('hp-sari'));
     }
 
+    public function test_caregiver_is_alerted_even_if_patient_never_opened_the_app_today(): void
+    {
+        $this->makeDindaCaregiverOfSari();
+        $this->sari->fcmTokens()->delete();
+        $this->assertSame(0, MedicationLog::query()->count());
+
+        $this->travelTo(now()->setTime(7, 30));
+        $this->artisan('healthify:flag-missed-doses')->assertSuccessful();
+
+        // Dosis hari ini dibuat scheduler: 07.00 x2 terlewat, 19.00 masih menunggu.
+        $this->assertSame(2, MedicationLog::query()->where('status', MedicationStatus::Missed)->count());
+        $this->assertSame(1, MedicationLog::query()->where('status', MedicationStatus::Pending)->count());
+        $this->assertCount(1, $this->push->messagesTo('hp-dinda'));
+    }
+
     public function test_taken_doses_are_not_flagged(): void
     {
         $this->makeDindaCaregiverOfSari();

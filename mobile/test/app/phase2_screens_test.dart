@@ -78,6 +78,8 @@ Future<_App> _pumpLoggedIn(
       settingsRepository: FakeSettingsRepository(),
       medicationRepository: meds,
       emergencyRepository: emergency,
+      circleRepository: FakeCircleRepository(),
+      challengeRepository: FakeChallengeRepository(),
       permissionService: FakePermissionService(),
       stepCounter: FakeStepCounter(),
       splashMinDuration: Duration.zero,

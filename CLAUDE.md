@@ -45,9 +45,20 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - **Dosis** (`medication_logs`) dibuat oleh `App\Services\MedicationScheduler` (idempoten); obat baru tidak membuat dosis yang jamnya sudah lewat. Fase 4 memakai service yang sama.
 - Data milik user lain → **404** (`Response::denyAsNotFound()` di policy), bukan 403.
 - **Kartu Darurat** tidak punya ChangeNotifier sendiri (PRD hanya 6): layar memakai `EmergencyRepository` lewat `Provider<EmergencyRepository>`; cache offline di `emergency_card_cache`.
-- ChangeNotifier terpasang: Auth, Settings, Health (ProxyProvider3), Medication. Sisa: Circle (Fase 3), Notification (Fase 4).
+- ChangeNotifier terpasang: Auth, Settings, Health (ProxyProvider3), Medication, Circle (Fase 3). Sisa: Notification (Fase 4).
 - Data demo: `php artisan healthify:demo-data email@akun.com` (7 hari) atau `php artisan db:seed` (akun demo@healthify.test).
 - Tes widget aplikasi penuh: tab lain tetap hidup di latar (StatefulShellRoute) → scroll pakai `Scrollable` yang `hitTestable()`, dan buka tab lewat `AppTabBar` (lihat helper `_openTab` di `test/app/phase2_screens_test.dart`).
+
+### Keputusan Fase 3 (Circle & Tantangan)
+- **Progres tantangan (1A)** = jumlah mentah langkah/air harian selama periode tantangan (`challenge_participants.total_progress`), leaderboard diurutkan dari total terbesar (nilai sama = peringkat sama) + info "x/y hari target tercapai". Dihitung ulang otomatis oleh `DailyLogObserver` → `App\Services\ChallengeProgress` setiap `daily_logs` disimpan/dihapus (hapus log lewat model, bukan query builder, agar observer jalan).
+- **Pendamping (2A)**: ditetapkan oleh pemilik circle **atau** oleh yang didampingi sendiri; yang didampingi, pendamping, dan pemilik bisa mencabut. Pendamping melihat dosis hari ini lewat `GET /caregiver/patients/{id}/today` (404 jika bukan pendamping).
+- **Privasi**: `user_settings.share_metrics` (default `score`,`steps`) berlaku ke semua circle; metrik yang tidak dibagikan dikirim `null` oleh `App\Services\CircleOverview` dan difilter ulang saat feed dibaca. Diatur dari layar Detail circle (CircleProvider → `PUT /settings`), bukan SettingsProvider.
+- **Kode undangan** 6 karakter tanpa huruf/angka mirip (`App\Services\InviteCode`), dinormalisasi huruf besar; gabung dibatasi 10x/menit/user (`throttle:circle-join`). Pemilik tidak bisa keluar (harus hapus circle). Keluar/dikeluarkan ikut menghapus pendamping & keikutsertaan tantangan di circle itu.
+- **Colek** maks. 3x/hari per pengirim→penerima (429 + pesan). Feed (`circle_activities`) dicatat oleh `App\Services\CircleFeed`; target langkah/air hanya sekali per hari. Push FCM untuk colek/disalip/anggota baru = **Fase 4**; realtime feed/leaderboard = **Fase 5** (Fase 3: muat saat layar dibuka + tarik-untuk-segarkan).
+- Mobile: `CircleProvider` (#5) menyimpan data per circle/tantangan dalam `Loadable<T>` (`lib/core/load_state.dart`); `CircleRepository` & `ChallengeRepository` ditambahkan ke `HealthifyApp` (tes memakai `FakeCircleRepository`/`FakeChallengeRepository` di `test/helpers/fakes.dart`).
+- Rute Circle ada di cabang tab Circle: `/circle/new`, `/circle/join`, `/circle/challenge/:challengeId(/edit)`, `/circle/caregiver/:userId`, `/circle/:id(/edit, /challenge/new)` — rute statis harus ditulis sebelum `:id`. Sub-layar dibuka dengan `pushNamed` agar kembali ke tab.
+- Bottom sheet memakai `useRootNavigator: true` agar menutupi tab bar melayang.
+- Data demo circle: `php artisan healthify:demo-data email@akun.com --circle` (circle "Keluarga Demo" + 2 akun demo, tantangan, feed, pendamping).
 
 ### Keputusan desain "Daun" (4 Des 2026)
 - Pemilik memilih **Opsi E "Daun"** untuk seluruh aplikasi (menggantikan desain cyan + Atkinson Hyperlegible dan percobaan "Kaca iOS" yang tidak jadi dipakai).

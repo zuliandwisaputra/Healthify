@@ -14,10 +14,13 @@ import 'core/permission_service.dart';
 import 'core/prefs_service.dart';
 import 'core/step_counter.dart';
 import 'providers/auth_provider.dart';
+import 'providers/circle_provider.dart';
 import 'providers/health_provider.dart';
 import 'providers/medication_provider.dart';
 import 'providers/settings_provider.dart';
 import 'repositories/auth_repo.dart';
+import 'repositories/challenge_repo.dart';
+import 'repositories/circle_repo.dart';
 import 'repositories/emergency_repo.dart';
 import 'repositories/health_repo.dart';
 import 'repositories/medication_repo.dart';
@@ -44,6 +47,8 @@ Future<void> main() async {
       settingsRepository: SettingsRepository(api),
       medicationRepository: MedicationRepository(api),
       emergencyRepository: EmergencyRepository(api, prefs),
+      circleRepository: CircleRepository(api),
+      challengeRepository: ChallengeRepository(api),
     ),
   );
 }
@@ -58,6 +63,8 @@ class HealthifyApp extends StatefulWidget {
     required this.settingsRepository,
     required this.medicationRepository,
     required this.emergencyRepository,
+    required this.circleRepository,
+    required this.challengeRepository,
     this.permissionService = const PermissionService(),
     this.stepCounter = const StepCounter(),
     this.splashMinDuration = const Duration(milliseconds: 800),
@@ -70,6 +77,8 @@ class HealthifyApp extends StatefulWidget {
   final SettingsRepository settingsRepository;
   final MedicationRepository medicationRepository;
   final EmergencyRepository emergencyRepository;
+  final CircleRepository circleRepository;
+  final ChallengeRepository challengeRepository;
   final PermissionService permissionService;
   final StepCounter stepCounter;
   final Duration splashMinDuration;
@@ -113,7 +122,7 @@ class _HealthifyAppState extends State<HealthifyApp> {
   @override
   Widget build(BuildContext context) {
     // Provider: ChangeNotifier didaftarkan di sini (PRD bagian 6).
-    // CircleProvider & NotificationProvider menyusul di Fase 3–4.
+    // NotificationProvider (#6) menyusul di Fase 4.
     return MultiProvider(
       providers: [
         // Repository & service biasa (bukan ChangeNotifier).
@@ -137,6 +146,15 @@ class _HealthifyAppState extends State<HealthifyApp> {
           create: (_) =>
               MedicationProvider(repository: widget.medicationRepository),
           update: (_, auth, meds) => meds!..updateAuth(auth),
+        ),
+
+        // #5 CircleProvider: circle, anggota, feed, colek, tantangan.
+        ChangeNotifierProxyProvider<AuthProvider, CircleProvider>(
+          create: (_) => CircleProvider(
+            circleRepository: widget.circleRepository,
+            challengeRepository: widget.challengeRepository,
+          ),
+          update: (_, auth, circles) => circles!..updateAuth(auth),
         ),
 
         // #3 HealthProvider: bergantung pada user, target harian, dan

@@ -7,7 +7,13 @@ import '../repositories/system_repo.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
+import '../screens/caregiver/caregiver_screen.dart';
+import '../screens/challenge/challenge_form_screen.dart';
+import '../screens/challenge/challenge_screen.dart';
+import '../screens/circle/circle_detail_screen.dart';
+import '../screens/circle/circle_form_screen.dart';
 import '../screens/circle/circle_screen.dart';
+import '../screens/circle/join_circle_screen.dart';
 import '../screens/emergency/emergency_card_form_screen.dart';
 import '../screens/emergency/emergency_card_screen.dart';
 import '../screens/home/history_screen.dart';
@@ -44,7 +50,18 @@ abstract final class AppRoutes {
   static const emergencyEditName = 'emergency-card-edit';
   static const profileEditName = 'profile-edit';
   static const goalsName = 'goals';
+  static const circleNewName = 'circle-new';
+  static const circleJoinName = 'circle-join';
+  static const circleDetailName = 'circle-detail';
+  static const circleEditName = 'circle-edit';
+  static const challengeNewName = 'challenge-new';
+  static const challengeName = 'challenge';
+  static const challengeEditName = 'challenge-edit';
+  static const caregiverName = 'caregiver';
 }
+
+int _idParam(GoRouterState state, String name) =>
+    int.tryParse(state.pathParameters[name] ?? '') ?? 0;
 
 /// Guard rute (PRD bagian 5):
 /// - status belum diketahui → Splash,
@@ -148,6 +165,65 @@ GoRouter createRouter({
                 path: AppRoutes.circle,
                 name: 'circle',
                 builder: (context, state) => const CircleScreen(),
+                // Rute statis ditulis sebelum ':id' agar tidak tertangkap.
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    name: AppRoutes.circleNewName,
+                    builder: (context, state) => const CircleFormScreen(),
+                  ),
+                  GoRoute(
+                    path: 'join',
+                    name: AppRoutes.circleJoinName,
+                    builder: (context, state) => const JoinCircleScreen(),
+                  ),
+                  // S9 Tantangan & leaderboard (juga tujuan notifikasi Fase 4)
+                  GoRoute(
+                    path: 'challenge/:challengeId',
+                    name: AppRoutes.challengeName,
+                    builder: (context, state) => ChallengeScreen(
+                      challengeId: _idParam(state, 'challengeId'),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: AppRoutes.challengeEditName,
+                        builder: (context, state) => ChallengeFormScreen(
+                          challengeId: _idParam(state, 'challengeId'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // S12 Pendampingan obat
+                  GoRoute(
+                    path: 'caregiver/:userId',
+                    name: AppRoutes.caregiverName,
+                    builder: (context, state) =>
+                        CaregiverScreen(patientId: _idParam(state, 'userId')),
+                  ),
+                  // S8 Detail circle
+                  GoRoute(
+                    path: ':id',
+                    name: AppRoutes.circleDetailName,
+                    builder: (context, state) =>
+                        CircleDetailScreen(circleId: _idParam(state, 'id')),
+                    routes: [
+                      GoRoute(
+                        path: 'edit',
+                        name: AppRoutes.circleEditName,
+                        builder: (context, state) =>
+                            CircleFormScreen(circleId: _idParam(state, 'id')),
+                      ),
+                      GoRoute(
+                        path: 'challenge/new',
+                        name: AppRoutes.challengeNewName,
+                        builder: (context, state) => ChallengeFormScreen(
+                          circleId: _idParam(state, 'id'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),

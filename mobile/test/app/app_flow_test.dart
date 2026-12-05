@@ -41,6 +41,8 @@ Future<void> _pumpApp(
       settingsRepository: FakeSettingsRepository(),
       medicationRepository: medications ?? FakeMedicationRepository(),
       emergencyRepository: FakeEmergencyRepository(),
+      circleRepository: FakeCircleRepository(),
+      challengeRepository: FakeChallengeRepository(),
       permissionService: permissions ?? FakePermissionService(),
       stepCounter: FakeStepCounter(),
       splashMinDuration: Duration.zero,

@@ -8,11 +8,15 @@ import 'package:healthify/core/permission_service.dart';
 import 'package:healthify/core/prefs_service.dart';
 import 'package:healthify/core/step_counter.dart';
 import 'package:healthify/models/app_user.dart';
+import 'package:healthify/models/challenge.dart';
+import 'package:healthify/models/circle.dart';
 import 'package:healthify/models/daily_goals.dart';
 import 'package:healthify/models/daily_log.dart';
 import 'package:healthify/models/emergency_card.dart';
 import 'package:healthify/models/medication.dart';
 import 'package:healthify/repositories/auth_repo.dart';
+import 'package:healthify/repositories/challenge_repo.dart';
+import 'package:healthify/repositories/circle_repo.dart';
 import 'package:healthify/repositories/emergency_repo.dart';
 import 'package:healthify/repositories/health_repo.dart';
 import 'package:healthify/repositories/medication_repo.dart';
@@ -432,4 +436,466 @@ class FakeEmergencyRepository implements EmergencyRepository {
 
   @override
   Future<void> delete() async => card = null;
+}
+
+// ---------------------------------------------------------------- Fase 3
+
+CircleMember testMember({
+  int userId = 1,
+  String name = 'Sari Wulandari',
+  CircleRole role = CircleRole.member,
+  bool isMe = false,
+  Set<SharedMetric> shared = SharedMetric.defaults,
+  MemberToday today = const MemberToday(score: 72, steps: 5400),
+  int? nudgesLeft,
+}) => CircleMember(
+  userId: userId,
+  name: name,
+  role: role,
+  isMe: isMe,
+  shared: shared,
+  today: today,
+  nudgesLeft: isMe ? null : (nudgesLeft ?? 3),
+);
+
+/// Circle berisi saya (id 1, pemilik) + [others].
+CircleDetail testCircle({
+  int id = 7,
+  String name = 'Keluarga Wulandari',
+  String icon = 'family',
+  String inviteCode = 'K7Q2MX',
+  bool iAmOwner = true,
+  List<CircleMember>? others,
+  List<CaregiverLink> caregivers = const [],
+}) {
+  final me = testMember(
+    isMe: true,
+    role: iAmOwner ? CircleRole.owner : CircleRole.member,
+  );
+  final rest =
+      others ??
+      [
+        testMember(
+          userId: 2,
+          name: 'Budi Santoso',
+          role: iAmOwner ? CircleRole.member : CircleRole.owner,
+          today: const MemberToday(score: 81, steps: 9100),
+        ),
+      ];
+  return CircleDetail(
+    id: id,
+    name: name,
+    icon: icon,
+    inviteCode: inviteCode,
+    ownerId: iAmOwner ? 1 : rest.first.userId,
+    isOwner: iAmOwner,
+    members: iAmOwner ? [me, ...rest] : [rest.first, me, ...rest.skip(1)],
+    caregivers: caregivers,
+  );
+}
+
+CircleActivity testActivity({
+  int id = 1,
+  ActivityType type = ActivityType.stepsGoal,
+  int userId = 2,
+  String userName = 'Budi Santoso',
+  String message = 'Budi Santoso mencapai 8.000 langkah hari ini',
+  String? note,
+  DateTime? createdAt,
+}) => CircleActivity(
+  id: id,
+  type: type,
+  userId: userId,
+  userName: userName,
+  message: message,
+  note: note,
+  createdAt: createdAt ?? DateTime.now().subtract(const Duration(minutes: 5)),
+);
+
+/// CircleRepository palsu berbasis memori (sudut pandang user id 1).
+class FakeCircleRepository implements CircleRepository {
+  /// Circle yang saya ikuti.
+  final Map<int, CircleDetail> circles = {};
+
+  /// Circle orang lain yang bisa digabung dengan kode undangan.
+  final Map<String, CircleDetail> joinable = {};
+  final Map<int, List<CircleActivity>> activities = {};
+  final Map<int, PatientToday> patients = {};
+  Set<SharedMetric> shared = {...SharedMetric.defaults};
+  final List<({int circleId, int toUserId, String? message})> nudges = [];
+  final List<({int circleId, int userId})> removed = [];
+  Exception? error;
+  int _nextId = 50;
+
+  void _check() {
+    if (error != null) throw error!;
+  }
+
+  CircleDetail _find(int id) =>
+      circles[id] ??
+      (throw const ApiException('Data tidak ditemukan.', statusCode: 404));
+
+  @override
+  Future<List<CircleSummary>> fetchCircles() async {
+    _check();
+    return [for (final c in circles.values) CircleSummary.fromDetail(c)];
+  }
+
+  @override
+  Future<CircleDetail> fetchCircle(int id) async {
+    _check();
+    return _find(id);
+  }
+
+  @override
+  Future<CircleDetail> createCircle({
+    required String name,
+    required String icon,
+  }) async {
+    _check();
+    final id = _nextId++;
+    final circle = testCircle(
+      id: id,
+      name: name.trim(),
+      icon: icon,
+      inviteCode: 'NEW${id}X',
+      others: const [],
+    );
+    return circles[id] = circle;
+  }
+
+  @override
+  Future<CircleDetail> updateCircle(
+    int id, {
+    String? name,
+    String? icon,
+    bool regenerateCode = false,
+  }) async {
+    _check();
+    final old = _find(id);
+    return circles[id] = CircleDetail(
+      id: id,
+      name: name ?? old.name,
+      icon: icon ?? old.icon,
+      inviteCode: regenerateCode
+          ? 'R${old.inviteCode.substring(1)}'
+          : old.inviteCode,
+      ownerId: old.ownerId,
+      isOwner: old.isOwner,
+      members: old.members,
+      caregivers: old.caregivers,
+    );
+  }
+
+  @override
+  Future<void> deleteCircle(int id) async {
+    _check();
+    _find(id);
+    circles.remove(id);
+  }
+
+  @override
+  Future<CircleDetail> joinCircle(String inviteCode) async {
+    _check();
+    final circle = joinable.remove(inviteCode.trim().toUpperCase());
+    if (circle == null) {
+      throw const ApiException(
+        'Kode undangan tidak ditemukan. Periksa lagi kodenya.',
+        statusCode: 422,
+      );
+    }
+    return circles[circle.id] = circle;
+  }
+
+  @override
+  Future<void> removeMember(int circleId, int userId) async {
+    _check();
+    final old = _find(circleId);
+    removed.add((circleId: circleId, userId: userId));
+    if (userId == 1) {
+      circles.remove(circleId);
+      return;
+    }
+    circles[circleId] = old.copyWith(
+      members: [
+        for (final m in old.members)
+          if (m.userId != userId) m,
+      ],
+    );
+  }
+
+  @override
+  Future<CircleDetail> assignCaregiver(
+    int circleId, {
+    required int caregiverId,
+    required int patientId,
+  }) async {
+    _check();
+    final old = _find(circleId);
+    String nameOf(int id) => old.memberById(id)!.name;
+    return circles[circleId] = old.copyWith(
+      caregivers: [
+        ...old.caregivers,
+        CaregiverLink(
+          id: 900 + old.caregivers.length,
+          caregiverId: caregiverId,
+          caregiverName: nameOf(caregiverId),
+          patientId: patientId,
+          patientName: nameOf(patientId),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> removeCaregiver(int linkId) async {
+    _check();
+    for (final entry in circles.entries) {
+      circles[entry.key] = entry.value.copyWith(
+        caregivers: [
+          for (final c in entry.value.caregivers)
+            if (c.id != linkId) c,
+        ],
+      );
+    }
+  }
+
+  @override
+  Future<PatientToday> fetchPatientToday(int patientId) async {
+    _check();
+    return patients[patientId] ??
+        (throw const ApiException('Data tidak ditemukan.', statusCode: 404));
+  }
+
+  @override
+  Future<FeedPage> fetchActivities(int circleId, {int? beforeId}) async {
+    _check();
+    final all = activities[circleId] ?? const <CircleActivity>[];
+    final items = [
+      for (final a in all)
+        if (beforeId == null || a.id < beforeId) a,
+    ].take(30).toList();
+    final more = items.length == 30 && all.last.id < items.last.id;
+    return FeedPage(items: items, nextBeforeId: more ? items.last.id : null);
+  }
+
+  @override
+  Future<int> nudge(int circleId, int toUserId, {String? message}) async {
+    _check();
+    final sent = nudges
+        .where((n) => n.circleId == circleId && n.toUserId == toUserId)
+        .length;
+    if (sent >= 3) {
+      throw const ApiException(
+        'Kamu sudah mencolek 3 kali hari ini. Coba lagi besok.',
+        statusCode: 429,
+      );
+    }
+    nudges.add((circleId: circleId, toUserId: toUserId, message: message));
+    return 2 - sent;
+  }
+
+  @override
+  Future<Set<SharedMetric>> fetchSharedMetrics() async {
+    _check();
+    return shared;
+  }
+
+  @override
+  Future<Set<SharedMetric>> saveSharedMetrics(Set<SharedMetric> metrics) async {
+    _check();
+    return shared = {...metrics};
+  }
+}
+
+Challenge testChallenge({
+  int id = 30,
+  int circleId = 7,
+  String title = '7 hari 8.000 langkah',
+  ChallengeMetric metric = ChallengeMetric.steps,
+  int dailyTarget = 8000,
+  ChallengeStatus status = ChallengeStatus.active,
+  int durationDays = 7,
+  int currentDay = 3,
+  bool joined = true,
+  int? myProgress = 21400,
+  int participantCount = 2,
+  int creatorId = 1,
+  bool canEdit = false,
+  bool canDelete = true,
+}) {
+  final today = dateOnly(DateTime.now());
+  final start = switch (status) {
+    ChallengeStatus.upcoming => today.add(const Duration(days: 2)),
+    ChallengeStatus.active => today.subtract(Duration(days: currentDay - 1)),
+    ChallengeStatus.finished => today.subtract(
+      Duration(days: durationDays + 1),
+    ),
+  };
+  return Challenge(
+    id: id,
+    circleId: circleId,
+    circleName: 'Keluarga Wulandari',
+    creatorId: creatorId,
+    creatorName: creatorId == 1 ? 'Sari Wulandari' : 'Budi Santoso',
+    title: title,
+    metric: metric,
+    dailyTarget: dailyTarget,
+    startDate: start,
+    endDate: start.add(Duration(days: durationDays - 1)),
+    durationDays: durationDays,
+    currentDay: status == ChallengeStatus.upcoming ? 0 : currentDay,
+    status: status,
+    participantCount: participantCount,
+    joined: joined,
+    myProgress: joined ? myProgress : null,
+    canEdit: canEdit,
+    canDelete: canDelete,
+  );
+}
+
+/// ChallengeRepository palsu berbasis memori.
+class FakeChallengeRepository implements ChallengeRepository {
+  final Map<int, Challenge> challenges = {};
+  final Map<int, List<LeaderboardEntry>> entries = {};
+  ChallengeInput? lastInput;
+  Exception? error;
+  int _nextId = 300;
+
+  void _check() {
+    if (error != null) throw error!;
+  }
+
+  Challenge _find(int id) =>
+      challenges[id] ??
+      (throw const ApiException('Data tidak ditemukan.', statusCode: 404));
+
+  Challenge _copy(Challenge c, {required bool joined, int? participants}) =>
+      Challenge(
+        id: c.id,
+        circleId: c.circleId,
+        circleName: c.circleName,
+        creatorId: c.creatorId,
+        creatorName: c.creatorName,
+        title: c.title,
+        metric: c.metric,
+        dailyTarget: c.dailyTarget,
+        startDate: c.startDate,
+        endDate: c.endDate,
+        durationDays: c.durationDays,
+        currentDay: c.currentDay,
+        status: c.status,
+        participantCount: participants ?? c.participantCount,
+        joined: joined,
+        myProgress: joined ? (c.myProgress ?? 0) : null,
+        canEdit: c.canEdit,
+        canDelete: c.canDelete,
+      );
+
+  Challenge _fromInput(int id, ChallengeInput input) {
+    final today = dateOnly(DateTime.now());
+    final started = !dateOnly(input.startDate).isAfter(today);
+    return Challenge(
+      id: id,
+      circleId: input.circleId,
+      circleName: 'Keluarga Wulandari',
+      creatorId: 1,
+      creatorName: 'Sari Wulandari',
+      title: input.title.trim(),
+      metric: input.metric,
+      dailyTarget: input.dailyTarget,
+      startDate: dateOnly(input.startDate),
+      endDate: input.endDate,
+      durationDays: input.durationDays,
+      currentDay: started ? 1 : 0,
+      status: started ? ChallengeStatus.active : ChallengeStatus.upcoming,
+      participantCount: 1,
+      joined: true,
+      myProgress: 0,
+      canEdit: !started,
+      canDelete: true,
+    );
+  }
+
+  @override
+  Future<List<Challenge>> fetchChallenges(int circleId) async {
+    _check();
+    return [
+      for (final c in challenges.values)
+        if (c.circleId == circleId) c,
+    ];
+  }
+
+  @override
+  Future<Challenge> createChallenge(ChallengeInput input) async {
+    _check();
+    lastInput = input;
+    final c = _fromInput(_nextId++, input);
+    entries[c.id] = [
+      const LeaderboardEntry(
+        rank: 1,
+        userId: 1,
+        name: 'Sari Wulandari',
+        totalProgress: 0,
+        daysMet: 0,
+        isMe: true,
+      ),
+    ];
+    return challenges[c.id] = c;
+  }
+
+  @override
+  Future<Challenge> updateChallenge(int id, ChallengeInput input) async {
+    _check();
+    _find(id);
+    lastInput = input;
+    return challenges[id] = _fromInput(id, input);
+  }
+
+  @override
+  Future<void> deleteChallenge(int id) async {
+    _check();
+    _find(id);
+    challenges.remove(id);
+  }
+
+  @override
+  Future<Challenge> joinChallenge(int id) async {
+    _check();
+    final c = _find(id);
+    final list = entries[id] ??= [];
+    list.add(
+      LeaderboardEntry(
+        rank: list.length + 1,
+        userId: 1,
+        name: 'Sari Wulandari',
+        totalProgress: 0,
+        daysMet: 0,
+        isMe: true,
+      ),
+    );
+    return challenges[id] = _copy(
+      c,
+      joined: true,
+      participants: c.participantCount + 1,
+    );
+  }
+
+  @override
+  Future<Challenge> leaveChallenge(int id) async {
+    _check();
+    final c = _find(id);
+    entries[id]?.removeWhere((e) => e.isMe);
+    return challenges[id] = _copy(
+      c,
+      joined: false,
+      participants: c.participantCount - 1,
+    );
+  }
+
+  @override
+  Future<Leaderboard> fetchLeaderboard(int id) async {
+    _check();
+    return Leaderboard(challenge: _find(id), entries: entries[id] ?? const []);
+  }
 }

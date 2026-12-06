@@ -1,0 +1,14 @@
+# Ikon aplikasi (Fase 6). Gambar sumber dibuat oleh tool/brand_assets_test.dart.
+# Jalankan ulang setelah gambar berubah: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  min_sdk_android: 24
+  # Android 7 (API 24–25): ikon persegi membulat.
+  image_path: "assets/brand/icon.png"
+  # Android 8+: ikon adaptif (latar gradien + bunga di zona aman).
+  adaptive_icon_background: "assets/brand/icon_background.png"
+  adaptive_icon_foreground: "assets/brand/icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
+  # Android 13+: ikon bertema mengikuti warna wallpaper.
+  adaptive_icon_monochrome: "assets/brand/icon_monochrome.png"

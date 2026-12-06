@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon kecil notifikasi: logo "bloom" tiga lingkaran (putih + transparansi,
+     Android mewarnainya sendiri di status bar). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillAlpha="0.7"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.866,8.814a7.134,7.134 0,1 0,14.268 0a7.134,7.134 0,1 0,-14.268 0" />
+    <path
+        android:fillAlpha="0.7"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.543,15.183a7.134,7.134 0,1 0,14.268 0a7.134,7.134 0,1 0,-14.268 0" />
+    <path
+        android:fillAlpha="0.7"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.189,15.183a7.134,7.134 0,1 0,14.268 0a7.134,7.134 0,1 0,-14.268 0" />
+</vector>

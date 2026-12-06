@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Models\AppNotification;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Satu item Kotak Notifikasi.
+ *
+ * @mixin AppNotification
+ */
+class AppNotificationResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'type' => $this->type,
+            'title' => $this->title,
+            'body' => $this->body,
+            // Rute go_router yang dibuka saat item diketuk.
+            'route' => $this->data['route'] ?? null,
+            'target_id' => $this->data['id'] ?? null,
+            'read_at' => $this->read_at?->toIso8601String(),
+            'created_at' => $this->created_at->toIso8601String(),
+        ];
+    }
+}

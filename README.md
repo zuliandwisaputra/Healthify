@@ -134,9 +134,9 @@ PHP belum tahu daftar sertifikat HTTPS, sehingga tidak bisa menghubungi Google.
 |---|---|
 | 0 — Setup (Flutter, Laravel, MySQL, `/api/ping`) | ✅ selesai |
 | 1 — Auth Google + SharedPreferences | ✅ selesai |
-| 2 — CRUD inti (Skor Sehat, Catat, Riwayat, Obat, Kartu Darurat) | 🧪 kode selesai, menunggu uji di HP |
-| 3 — Circle & Tantangan | |
-| 4 — FCM | |
-| 5 — WebSocket (bonus) | |
-| 6 — Polish | |
-| 7 — Laporan & APK release | |
+| 2 — CRUD inti (Skor Sehat, Catat, Riwayat, Obat, Kartu Darurat) | ✅ selesai |
+| 3 — Circle & Tantangan | ✅ selesai |
+| 4 — FCM | ✅ selesai |
+| 5 — WebSocket (bonus) | ✅ selesai |
+| 6 — Polish | ✅ selesai |
+| 7 — Laporan & APK release | ✅ konfigurasi release selesai; laporan disimpan di luar repo |

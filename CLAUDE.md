@@ -92,6 +92,12 @@ backend/                    Laravel 13 REST API + Sanctum (+ Reverb di Fase 5)
 - **FR-6.3 (tombol aksi di notifikasi) tidak dikerjakan** — dicatat sebagai pengembangan lanjutan di laporan.
 - Skor di Beranda diperbarui setelah disimpan ke server (jeda `scoreSaveDelay` 2 detik); tes yang menandai obat harus `pump(2 detik)` dulu.
 
+### Keputusan Fase 7 (Laporan & APK release)
+- APK release ditandatangani dari `mobile/android/key.properties` (contoh: `key.properties.example`); tanpa file itu build release memakai kunci debug. `key.properties`, `*.jks`, `*.keystore` tetap di `.gitignore` — password keystore **jangan** ditulis di chat/commit. SHA-1 keystore release wajib ditambahkan di Firebase lalu `google-services.json` diunduh ulang.
+- `network_security_config.xml` mengizinkan `http://`/`ws://` (server laptop di Wi-Fi lokal tanpa TLS); rilis sungguhan → HTTPS/WSS dan `cleartextTrafficPermitted="false"`.
+- Build: `flutter build apk --release --dart-define=API_BASE_URL=http://<IP laptop>:8000/api`.
+- **Laporan (.docx) tidak di-commit**: repo publik dan laporan memuat NIM. Galeri screenshot di laporan dirender dari kode aplikasi + data demo; bukti dari perangkat (pemilih akun Google, notifikasi, demo 2 HP, terminal, Firebase Console, HeidiSQL) diisi pemilik di kotak kuning "[SISIPKAN SCREENSHOT]".
+
 ### Keputusan desain "Daun" (4 Des 2026)
 - Pemilik memilih **Opsi E "Daun"** untuk seluruh aplikasi (menggantikan desain cyan + Atkinson Hyperlegible dan percobaan "Kaca iOS" yang tidak jadi dipakai).
 - Font **Plus Jakarta Sans** (OFL) dibundel di `mobile/assets/fonts` (statis 400–800, subset Latin). Tema memakai `textTheme.apply(fontFamily: ...)` agar judul AppBar/dialog ikut font ini.

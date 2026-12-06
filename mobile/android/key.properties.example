@@ -1,0 +1,7 @@
+# Salin file ini menjadi key.properties di folder yang sama, lalu isi
+# password keystore. key.properties dan *.jks TIDAK BOLEH di-commit.
+storePassword=isi_password_keystore
+keyPassword=isi_password_kunci
+keyAlias=upload
+# Relatif terhadap folder android/app/
+storeFile=upload-keystore.jks

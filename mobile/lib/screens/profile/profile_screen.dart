@@ -12,8 +12,8 @@ import '../../widgets/surface.dart';
 import '../../widgets/medical_disclaimer.dart';
 import '../../widgets/user_avatar.dart';
 
-/// S14 Profil & Pengaturan: identitas, tema, target harian, data lokal,
-/// logout. Mode Puasa menyusul di Fase 6.
+/// S14 Profil & Pengaturan: identitas, tema, target harian, Mode Puasa,
+/// data lokal, logout.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -78,6 +78,7 @@ class ProfileScreen extends StatelessWidget {
     final settings = context.watch<SettingsProvider>();
     final user = auth.user;
     final goals = settings.dailyGoals;
+    final fasting = settings.fastingMode;
     final error = theme.colorScheme.error;
 
     final padding = bodyPadding(context);
@@ -159,6 +160,24 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       title: 'Tidur',
                       value: sleepDuration(goals.sleepMinutes),
+                    ),
+                  ],
+                ),
+                const SectionHeader('Puasa'),
+                CardList(
+                  children: [
+                    ListRow(
+                      leading: TintIcon(
+                        icon: Icons.nightlight_round,
+                        color: p.sleep,
+                      ),
+                      title: 'Mode Puasa',
+                      // SharedPreferences: status dibaca dari `fasting_mode`.
+                      subtitle: fasting.enabled
+                          ? 'Aktif · berbuka ${clockLabel(fasting.iftar)}, '
+                                'sahur ${clockLabel(fasting.sahur)}'
+                          : 'Nonaktif',
+                      onTap: () => context.goNamed(AppRoutes.fastingName),
                     ),
                   ],
                 ),

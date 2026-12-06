@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:healthify/core/prefs_service.dart';
 import 'package:healthify/models/daily_goals.dart';
+import 'package:healthify/models/fasting_mode.dart';
 
 import '../helpers/fakes.dart';
 
@@ -54,6 +55,7 @@ void main() {
     await prefs.saveUserProfile(testUser());
     await prefs.setOnboardingDone(true);
     await prefs.saveDailyGoals(const DailyGoals(steps: 12000));
+    await prefs.saveFastingMode(const FastingMode(enabled: true));
     await prefs.saveThemeMode(ThemeMode.dark);
 
     await prefs.clearUserData();
@@ -63,7 +65,26 @@ void main() {
     expect(prefs.userProfile, isNull);
     expect(prefs.onboardingDone, isFalse);
     expect(prefs.dailyGoals, const DailyGoals());
+    expect(prefs.fastingMode, const FastingMode());
     expect(prefs.themeMode, ThemeMode.dark);
+  });
+
+  test('Mode Puasa: simpan & ambil sebagai JSON', () async {
+    final prefs = await createTestPrefs();
+    expect(prefs.fastingMode.enabled, isFalse);
+
+    await prefs.saveFastingMode(
+      const FastingMode(
+        enabled: true,
+        sahur: TimeOfDay(hour: 4, minute: 15),
+        iftar: TimeOfDay(hour: 17, minute: 55),
+      ),
+    );
+    final reopened = await PrefsService.create();
+
+    expect(reopened.fastingMode.enabled, isTrue);
+    expect(reopened.fastingMode.sahur, const TimeOfDay(hour: 4, minute: 15));
+    expect(reopened.fastingMode.iftar, const TimeOfDay(hour: 17, minute: 55));
   });
 
   test('reset pengaturan menghapus tema', () async {
@@ -80,10 +101,12 @@ void main() {
     final prefs = await createTestPrefs({
       PrefKeys.userProfile: '{bukan json',
       PrefKeys.dailyGoals: '[]',
+      PrefKeys.fastingMode: 'rusak',
     });
 
     expect(prefs.userProfile, isNull);
     expect(prefs.dailyGoals, const DailyGoals());
+    expect(prefs.fastingMode, const FastingMode());
   });
 
   test('allowList berisi tepat 8 key dari PRD bagian 6', () {

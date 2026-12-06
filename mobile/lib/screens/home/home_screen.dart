@@ -9,15 +9,18 @@ import '../../core/date_utils.dart';
 import '../../core/health_score.dart';
 import '../../core/load_state.dart';
 import '../../models/daily_log.dart';
+import '../../models/fasting_mode.dart';
 import '../../models/medication.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/health_provider.dart';
 import '../../providers/medication_provider.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
 import '../../widgets/user_avatar.dart';
+import '../../widgets/week_chart.dart';
 
 /// Ikon & nama tingkat mood 1–5 (dipakai Beranda dan Catat).
 const moodLevels = [
@@ -44,6 +47,7 @@ class HomeScreen extends StatelessWidget {
     final health = context.read<HealthProvider>();
     await Future.wait([
       health.flushSteps().then((_) => health.loadToday()),
+      health.loadHistory(),
       context.read<MedicationProvider>().load(),
     ]);
   }
@@ -137,6 +141,12 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ),
                       _MetricGrid(health: health),
+                      const SectionHeader('7 hari terakhir'),
+                      WeekChartCard(
+                        days: health.lastSevenDays,
+                        stepGoal: health.goals.steps,
+                        historyFailed: health.historyState == LoadState.error,
+                      ),
                       const SizedBox(height: 12),
                       CardList(
                         children: [
@@ -341,6 +351,9 @@ class _MetricGrid extends StatelessWidget {
     final p = AppPalette.of(context);
     final log = health.todayLog;
     final goals = health.goals;
+    final fasting = context.select<SettingsProvider, FastingMode>(
+      (s) => s.fastingMode,
+    );
     void openLog() => context.go(AppRoutes.log);
 
     final steps = log?.steps ?? 0;
@@ -371,6 +384,14 @@ class _MetricGrid extends StatelessWidget {
         value: thousands(water),
         unit: 'ml',
         caption: 'dari ${thousands(goals.waterMl)} ml',
+        trailing: fasting.enabled
+            ? Tooltip(
+                message:
+                    'Mode Puasa aktif: minum ${clockLabel(fasting.iftar)}–'
+                    '${clockLabel(fasting.sahur)}',
+                child: Icon(Icons.nightlight_round, size: 18, color: p.label2),
+              )
+            : null,
         visual: SoftBar(value: water / goals.waterMl, color: p.water),
         onTap: openLog,
       ),

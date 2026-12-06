@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/app_user.dart';
 import '../models/daily_goals.dart';
 import '../models/emergency_card.dart';
+import '../models/fasting_mode.dart';
 
 /// Daftar key SharedPreferences Healthify (PRD bagian 6).
 abstract final class PrefKeys {
@@ -123,6 +124,24 @@ class PrefsService {
   /// SIMPAN target harian sebagai string JSON.
   Future<void> saveDailyGoals(DailyGoals goals) =>
       _prefs.setString(PrefKeys.dailyGoals, jsonEncode(goals.toJson()));
+
+  // ---------- fasting_mode ----------
+
+  /// AMBIL Mode Puasa (aktif, jam sahur, jam berbuka); default nonaktif.
+  FastingMode get fastingMode {
+    final raw = _prefs.getString(PrefKeys.fastingMode);
+    if (raw == null) return const FastingMode();
+    try {
+      return FastingMode.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } on Object {
+      return const FastingMode();
+    }
+  }
+
+  /// SIMPAN Mode Puasa sebagai string JSON. Ikut dihapus saat logout
+  /// ([clearUserData]) karena milik user yang sedang login.
+  Future<void> saveFastingMode(FastingMode mode) =>
+      _prefs.setString(PrefKeys.fastingMode, jsonEncode(mode.toJson()));
 
   // ---------- emergency_card_cache ----------
 

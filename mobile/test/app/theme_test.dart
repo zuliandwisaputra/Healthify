@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:healthify/app/theme.dart';
+import 'package:healthify/widgets/week_chart.dart';
 
 /// Rasio kontras WCAG 2.x.
 double _contrast(Color a, Color b) {
@@ -81,6 +82,15 @@ void main() {
           expect(_contrast(color, p.card), greaterThanOrEqualTo(3));
         });
       });
+
+      // Batang grafik 7 hari: hari ini (kuat) & hari lain (redup).
+      for (final metric in WeekMetric.values) {
+        test('grafik 7 hari ${metric.name}/card >= 3:1', () {
+          final colors = weekChartColors(p, metric);
+          expect(_contrast(colors.strong, p.card), greaterThanOrEqualTo(3));
+          expect(_contrast(colors.muted, p.card), greaterThanOrEqualTo(3));
+        });
+      }
     });
   }
 

@@ -8,6 +8,7 @@ import 'package:healthify/models/medication.dart';
 import 'package:healthify/models/server_status.dart';
 import 'package:healthify/repositories/system_repo.dart';
 import 'package:healthify/screens/shell/home_shell.dart';
+import 'package:healthify/widgets/surface.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../helpers/fakes.dart';
@@ -139,7 +140,8 @@ void main() {
 
       expect(find.text('Skor Sehat hari ini'), findsOneWidget);
       // 12,5 + 10 + 20 + 15 + 0 (obat belum diminum) = 57,5 → 58
-      expect(find.text('58'), findsOneWidget);
+      // Ring Skor Sehat + rata-rata grafik 7 hari (hanya hari ini tercatat).
+      expect(find.text('58'), findsNWidgets(2));
       expect(find.text('Cukup'), findsOneWidget);
       expect(find.text('4.000'), findsOneWidget);
       expect(find.text('dari 8.000'), findsOneWidget);
@@ -150,8 +152,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Semua obat hari ini sudah ditandai.'), findsOneWidget);
-      await _scrollTo(tester, find.text('78'), delta: -200);
-      expect(find.text('78'), findsOneWidget, reason: 'skor naik 20 poin');
+      // Skor baru disimpan ke server (lalu tampil) setelah jeda 2 detik.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('Skor Sehat hari ini'), delta: -200);
+      expect(
+        find.descendant(of: find.byType(LeafHeader), matching: find.text('78')),
+        findsOneWidget,
+        reason: 'skor naik 20 poin',
+      );
     });
 
     testWidgets('shortcut ke Kartu Darurat & Riwayat', (tester) async {

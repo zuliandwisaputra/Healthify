@@ -301,4 +301,61 @@ void main() {
     expect(h.health.todayLog, isNull);
     expect(h.health.pendingSteps, 0);
   });
+
+  group('grafik 7 hari', () {
+    test('login memuat riwayat; hari kosong bernilai null', () async {
+      final h = await _Harness.create();
+      // Senin 30 Nov: skor 70; Rabu 2 Des: ada catatan tanpa skor.
+      h.repo.logs['2026-11-30'] = DailyLog(
+        id: 2,
+        date: DateTime(2026, 11, 30),
+        steps: 9000,
+        healthScore: 70,
+      );
+      h.repo.logs['2026-12-02'] = DailyLog(
+        id: 3,
+        date: DateTime(2026, 12, 2),
+        steps: 3000,
+      );
+
+      await h.login();
+      final days = h.health.lastSevenDays;
+
+      expect(days, hasLength(7));
+      expect(days.first.date, DateTime(2026, 11, 27));
+      expect(days.last.date, DateTime(2026, 12, 3));
+      expect(days[3].score, 70);
+      expect(days[3].steps, 9000);
+      expect(days[5].score, isNull, reason: 'skor belum pernah disimpan');
+      expect(days[5].steps, 3000);
+      expect(days[0].steps, isNull);
+      // Hari ini belum dicatat → kosong, bukan 0.
+      expect(days.last.score, isNull);
+      expect(days.last.steps, isNull);
+    });
+
+    test('hari ini memakai catatan & skor terbaru', () async {
+      final h = await _Harness.create();
+      h.repo.logs['2026-12-03'] = DailyLog(
+        id: 1,
+        date: DateTime(2026, 12, 3),
+        mood: 4,
+      );
+      await h.login();
+
+      await h.health.addWater(1000);
+      await h.health.setSteps(4000);
+      await _settle();
+      final today = h.health.lastSevenDays.last;
+
+      expect(today.steps, 4000);
+      expect(today.score, h.health.todayScore.total);
+      expect(today.score, greaterThan(0));
+      // Skor yang tersimpan ikut memperbarui baris "Hari ini" di Riwayat.
+      final row = h.health.history.firstWhere(
+        (l) => l.date == DateTime(2026, 12, 3),
+      );
+      expect(row.healthScore, today.score);
+    });
+  });
 }

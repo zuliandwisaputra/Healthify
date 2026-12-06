@@ -11,6 +11,7 @@ import '../../providers/health_provider.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/score_ring.dart';
 import '../../widgets/state_views.dart';
+import '../../widgets/week_chart.dart';
 
 /// S6 Riwayat & Detail Metrik: catatan 30 hari terakhir, bisa diedit & dihapus.
 class HistoryScreen extends StatefulWidget {
@@ -86,7 +87,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: ListView(
             padding: pagePadding(context, hasAppBar: true),
             children: [
-              _WeekChart(logs: health.history),
+              WeekChartCard(
+                days: health.lastSevenDays,
+                stepGoal: health.goals.steps,
+              ),
               const SectionHeader('30 hari terakhir'),
               CardList(
                 indent: 76,
@@ -103,102 +107,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       },
-    );
-  }
-}
-
-/// Grafik batang Skor Sehat 7 hari terakhir.
-class _WeekChart extends StatelessWidget {
-  const _WeekChart({required this.logs});
-
-  final List<DailyLog> logs;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final p = AppPalette.of(context);
-    final today = dateOnly(DateTime.now());
-    final days = [
-      for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i)),
-    ];
-    int? scoreOf(DateTime d) {
-      for (final l in logs) {
-        if (isSameDay(l.date, d)) return l.healthScore;
-      }
-      return null;
-    }
-
-    final scores = [for (final d in days) scoreOf(d)];
-    final known = scores.whereType<int>().toList();
-    final average = known.isEmpty
-        ? null
-        : (known.reduce((a, b) => a + b) / known.length).round();
-    const initials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
-
-    return Semantics(
-      label: average == null
-          ? 'Belum ada Skor Sehat minggu ini'
-          : 'Rata-rata Skor Sehat 7 hari $average',
-      excludeSemantics: true,
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Rata-rata 7 hari', style: theme.textTheme.bodySmall),
-            Text(
-              average == null ? '–' : '$average',
-              style: theme.textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 110,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < 7; i++) ...[
-                    if (i > 0) const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Flexible(
-                            child: FractionallySizedBox(
-                              heightFactor: ((scores[i] ?? 0) / 100)
-                                  .clamp(0.04, 1)
-                                  .toDouble(),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  // Hari ini hijau hutan, hari lain hijau
-                                  // muda (seperti mockup "Skor 7 hari").
-                                  color: scores[i] == null
-                                      ? p.track
-                                      : i == 6
-                                      ? (p.isDark ? p.lime : p.forest)
-                                      : p.selectedPill,
-                                ),
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            initials[days[i].weekday - 1],
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: i == 6 ? p.label : p.label2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

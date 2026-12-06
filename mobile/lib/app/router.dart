@@ -21,6 +21,7 @@ import '../screens/log/log_screen.dart';
 import '../screens/medication/medication_form_screen.dart';
 import '../screens/medication/medication_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
+import '../screens/profile/fasting_screen.dart';
 import '../screens/profile/goals_edit_screen.dart';
 import '../screens/profile/profile_edit_screen.dart';
 import '../screens/profile/profile_screen.dart';
@@ -52,6 +53,7 @@ abstract final class AppRoutes {
   static const emergencyEditName = 'emergency-card-edit';
   static const profileEditName = 'profile-edit';
   static const goalsName = 'goals';
+  static const fastingName = 'fasting';
   static const circleNewName = 'circle-new';
   static const circleJoinName = 'circle-join';
   static const circleDetailName = 'circle-detail';
@@ -280,6 +282,12 @@ GoRouter createRouter({
                     path: 'goals',
                     name: AppRoutes.goalsName,
                     builder: (context, state) => const GoalsEditScreen(),
+                  ),
+                  // Mode Puasa (PRD M7)
+                  GoRoute(
+                    path: 'fasting',
+                    name: AppRoutes.fastingName,
+                    builder: (context, state) => const FastingScreen(),
                   ),
                   // S13 Kartu Darurat (juga dibuka dari shortcut Beranda)
                   GoRoute(

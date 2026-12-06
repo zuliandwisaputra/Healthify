@@ -38,6 +38,10 @@ String hhmm(TimeOfDay time) =>
     '${time.hour.toString().padLeft(2, '0')}:'
     '${time.minute.toString().padLeft(2, '0')}';
 
+/// TimeOfDay → "07.05" (format jam Indonesia, untuk ditampilkan).
+String clockLabel(TimeOfDay time) =>
+    DateFormat.Hm('id').format(DateTime(2000, 1, 1, time.hour, time.minute));
+
 /// "07:05" → TimeOfDay (null jika kosong/tidak valid).
 TimeOfDay? parseHhmm(String? value) {
   if (value == null) return null;

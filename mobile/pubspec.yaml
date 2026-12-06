@@ -46,6 +46,8 @@ dependencies:
   # WebSocket (Fase 5): klien protokol Pusher (murni Dart) untuk Laravel Reverb
   # — channel privat untuk feed circle, leaderboard, dan status obat realtime.
   dart_pusher_channels: ^1.3.1
+  # Grafik 7 hari Skor Sehat & langkah (Fase 6, PRD FR-2.3). Murni Dart.
+  fl_chart: ^1.3.2
 
 dev_dependencies:
   flutter_test:
@@ -53,6 +55,8 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   # SharedPreferences versi memori untuk unit test.
   shared_preferences_platform_interface: ^2.4.2
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true

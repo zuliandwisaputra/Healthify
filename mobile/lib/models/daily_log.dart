@@ -109,3 +109,14 @@ class DailyLog {
     waterEntries: waterEntries ?? this.waterEntries,
   );
 }
+
+/// Satu hari di grafik 7 hari (PRD FR-2.3). `null` = belum dicatat.
+class DayStat {
+  const DayStat({required this.date, this.score, this.steps});
+
+  final DateTime date;
+
+  /// Skor Sehat 0–100.
+  final int? score;
+  final int? steps;
+}

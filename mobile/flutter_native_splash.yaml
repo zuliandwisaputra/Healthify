@@ -1,0 +1,16 @@
+# Splash bawaan Android (Fase 6), tampil sebelum Flutter menggambar frame
+# pertama lalu disambung layar Splash aplikasi (hijau hutan + lingkaran lime).
+# Jalankan ulang setelah diubah: dart run flutter_native_splash:create
+flutter_native_splash:
+  # Warna tengah gradien header (AppPalette.header terang / gelap).
+  color: "#1B5240"
+  color_dark: "#174132"
+  image: assets/brand/splash_logo.png
+  android_12:
+    color: "#1B5240"
+    color_dark: "#174132"
+    image: assets/brand/splash_android12.png
+  android: true
+  ios: false
+  web: false
+  fullscreen: false

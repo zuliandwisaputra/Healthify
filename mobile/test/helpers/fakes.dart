@@ -16,6 +16,7 @@ import 'package:healthify/models/circle.dart';
 import 'package:healthify/models/daily_goals.dart';
 import 'package:healthify/models/daily_log.dart';
 import 'package:healthify/models/emergency_card.dart';
+import 'package:healthify/models/fasting_mode.dart';
 import 'package:healthify/models/medication.dart';
 import 'package:healthify/repositories/auth_repo.dart';
 import 'package:healthify/repositories/challenge_repo.dart';
@@ -303,15 +304,31 @@ class FakeHealthRepository implements HealthRepository {
 /// SettingsRepository palsu.
 class FakeSettingsRepository implements SettingsRepository {
   DailyGoals server = const DailyGoals();
+  FastingMode serverFasting = const FastingMode();
   final List<DailyGoals> saved = [];
+  final List<FastingMode> savedFasting = [];
+
+  /// Diisi → semua panggilan gagal (mis. offline).
+  ApiException? error;
 
   @override
-  Future<DailyGoals> fetchGoals() async => server;
+  Future<ServerSettings> fetchSettings() async {
+    if (error != null) throw error!;
+    return (goals: server, fasting: serverFasting);
+  }
 
   @override
   Future<DailyGoals> saveGoals(DailyGoals goals) async {
+    if (error != null) throw error!;
     saved.add(goals);
     return server = goals;
+  }
+
+  @override
+  Future<FastingMode> saveFasting(FastingMode mode) async {
+    if (error != null) throw error!;
+    savedFasting.add(mode);
+    return serverFasting = mode;
   }
 }
 

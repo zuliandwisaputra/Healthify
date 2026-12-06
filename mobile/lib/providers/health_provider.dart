@@ -100,6 +100,42 @@ class HealthProvider extends ChangeNotifier {
 
   bool get isTodaySelected => isSameDay(_selectedDate, _clock());
 
+  /// Grafik 7 hari (PRD FR-2.3): 7 hari terakhir, lama → baru. Hari ini
+  /// memakai catatan terkini (+ langkah sensor) & Skor Sehat yang dihitung di
+  /// aplikasi; hari lain diambil dari riwayat server.
+  List<DayStat> get lastSevenDays {
+    final today = dateOnly(_clock());
+    DailyLog? logOn(DateTime day) {
+      for (final log in _history) {
+        if (isSameDay(log.date, day)) return log;
+      }
+      return null;
+    }
+
+    return [
+      for (var i = 6; i > 0; i--)
+        switch (logOn(today.subtract(Duration(days: i)))) {
+          final log? when log.hasData => DayStat(
+            date: log.date,
+            score: log.healthScore,
+            steps: log.steps,
+          ),
+          _ => DayStat(date: today.subtract(Duration(days: i))),
+        },
+      _todayStat(today),
+    ];
+  }
+
+  DayStat _todayStat(DateTime today) {
+    final log = todayLog;
+    final score = todayScore.total;
+    return DayStat(
+      date: today,
+      score: score > 0 ? score : null,
+      steps: log == null || !log.hasData ? null : log.steps,
+    );
+  }
+
   /// Skor Sehat hari ini, dihitung di aplikasi (PRD FR-2.2).
   HealthScore get todayScore {
     final log = todayLog ?? DailyLog.empty(_clock());
@@ -146,6 +182,8 @@ class HealthProvider extends ChangeNotifier {
     _selectedDate = dateOnly(_clock());
     await loadToday();
     _startSensor();
+    // Riwayat untuk grafik 7 hari di Beranda.
+    await loadHistory();
   }
 
   // --------------------------------------------------------------- muat
@@ -335,8 +373,7 @@ class HealthProvider extends ChangeNotifier {
       final saved = await _repository.saveLog(today.date, {
         'health_score': score,
       });
-      if (isSameDay(saved.date, _clock())) _today = saved;
-      if (isSameDay(saved.date, _selectedDate)) _selected = saved;
+      _applyLog(saved); // termasuk baris "Hari ini" di Riwayat
       _notify();
     } on ApiException {
       // Offline: dicoba lagi pada perubahan berikutnya.

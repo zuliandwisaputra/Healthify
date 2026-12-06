@@ -7,7 +7,9 @@ import '../../app/theme.dart';
 import '../../core/date_utils.dart';
 import '../../core/load_state.dart';
 import '../../models/daily_log.dart';
+import '../../models/fasting_mode.dart';
 import '../../providers/health_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../widgets/surface.dart';
 import '../../widgets/state_views.dart';
 import '../home/home_screen.dart' show moodLevels;
@@ -354,6 +356,9 @@ class _WaterCard extends StatelessWidget {
     final p = AppPalette.of(context);
     final goal = health.goals.waterMl;
     final left = goal - log.waterMl;
+    final fasting = context.select<SettingsProvider, FastingMode>(
+      (s) => s.fastingMode,
+    );
 
     // Kartu biru muda seperti mockup: fokus utama layar Catat.
     final cardColor = p.isDark ? p.tint(p.water) : const Color(0xFFE8F4FD);
@@ -384,6 +389,29 @@ class _WaterCard extends StatelessWidget {
                 : 'Target hari ini tercapai',
             style: theme.textTheme.bodySmall?.copyWith(color: strong),
           ),
+          if (fasting.enabled) ...[
+            const SizedBox(height: 8),
+            // Mode Puasa: target dibagi ke rentang berbuka–sahur (FR-7.2).
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.nightlight_round, size: 16, color: strong),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Mode Puasa: minum ${clockLabel(fasting.iftar)}–'
+                    '${clockLabel(fasting.sahur)}, '
+                    '±${thousands(fasting.waterPerReminder(goal))} ml '
+                    'tiap 2 jam',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: strong,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
